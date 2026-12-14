@@ -287,6 +287,11 @@ export function OfferComparatorView({ currency, fxEurRon, includeVat }: OfferCom
                               >
                                 {offer.pricing_type === 'fix' ? 'Preț fix' : 'Variabil'} · {offer.contract_months} luni
                               </span>
+                              {offer.scrape_status === 'live_scraped' && (
+                                <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium bg-primary-soft text-primary">
+                                  Verificat live HTML
+                                </span>
+                              )}
                               {offer.estimate.gas_cap_applied && (
                                 <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium bg-positive-soft text-positive">
                                   Plafon OUG 12/2026

@@ -34,6 +34,8 @@ export interface PzuResponse {
     peak_ron_mwh: number | null;
     off_peak_ron_mwh: number | null;
     total_volume_mwh: number | null;
+    entsoe_avg_eur_mwh?: number | null;
+    entsoe_mode?: string | null;
     min_interval: { interval_index: number; ts: string; price_ron_mwh: number } | null;
     max_interval: { interval_index: number; ts: string; price_ron_mwh: number } | null;
   };
@@ -114,6 +116,7 @@ export interface OfferItem {
   source_url: string;
   approval_ref: string | null;
   notes: string;
+  scrape_status?: string;
   content_hash: string;
   version_no: number;
   fetched_at: string;
@@ -242,11 +245,14 @@ export interface CollectorStatus {
 
 export interface HealthResponse {
   status: string;
+  runtime?: string;
   uptime_seconds: number;
   sse_clients: number;
   fx_eur_ron: number;
   fx_date: string | null;
+  entsoe_mode?: string | null;
   database_engine: string;
+  redis?: { connected: boolean; hits: number; misses: number };
   counts: Record<string, number>;
   collectors: CollectorStatus[];
   timestamp: string;

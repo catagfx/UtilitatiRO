@@ -309,8 +309,8 @@ export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewPro
           <p className="text-xs text-ink-muted mt-1 leading-relaxed">
             Spre deosebire de piața PZU, tarifele la apă se aprobă local (de 1–2 ori pe an) și nu dispun
             de un API public național. Setul de date este{' '}
-            <strong className="text-ink">curatariat și versionat în repo</strong> ({waterData?.summary.operator_count ?? 18}{' '}
-            operatori regionali majori, {waterData?.summary.covered_counties ?? 21} județe acoperite direct,
+            <strong className="text-ink">curatariat și versionat în repo</strong> ({waterData?.summary.operator_count ?? 39}{' '}
+            operatori regionali, <strong className="text-ink">{waterData?.summary.covered_counties ?? 42}/42 județe acoperite integral</strong>,
             TVA {vatPct}%), fiecare tarif având decizia ANRSC și sursa oficială atașată.
           </p>
         </div>
@@ -440,10 +440,12 @@ export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewPro
                 <span>{fmtNum(convertCurrency(minVal, currency, fxEurRon), 2)}</span>
                 <span>{fmtNum(convertCurrency(maxVal, currency, fxEurRon), 2)}</span>
               </div>
-              <div className="flex items-center gap-1.5 text-[10px] text-ink-subtle pt-0.5">
-                <span className="w-3 h-2.5 inline-block bg-[#DCE3EC] border border-border" />
-                <span>Județ neacoperit încă</span>
-              </div>
+              {waterData && waterData.summary.covered_counties < 42 && (
+                <div className="flex items-center gap-1.5 text-[10px] text-ink-subtle pt-0.5">
+                  <span className="w-3 h-2.5 inline-block bg-[#DCE3EC] border border-border" />
+                  <span>Județ neacoperit încă</span>
+                </div>
+              )}
             </div>
           </div>
 

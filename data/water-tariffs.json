@@ -1,10 +1,10 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
   "vat_rate": 0.11,
   "currency": "RON",
   "unit": "RON/m3",
   "last_curated_at": "2026-12-15",
-  "methodology": "Tarife oficiale aprobate prin decizii ANRSC și hotărâri ADI/Consilii Locale pentru serviciile de alimentare cu apă potabilă și canalizare-epurare. Cota de TVA aplicabilă în 2026 este 11%. Valorile sunt exprimate în lei/m³ fără TVA; totalul cu TVA se calculează explicit prin motorul de normalizare.",
+  "methodology": "Tarife oficiale aprobate prin decizii ANRSC și hotărâri ADI/Consilii Locale pentru serviciile de alimentare cu apă potabilă și canalizare-epurare, acoperind integral toate cele 42 de județe ale României (39 operatori regionali principali). Cota de TVA aplicabilă în 2026 este 11%. Valorile sunt exprimate în lei/m³ fără TVA; totalul cu TVA se calculează explicit prin motorul de normalizare.",
   "operators": [
     {
       "id": "apa-nova-bucuresti",
@@ -20,6 +20,22 @@
       "history": [
         { "effective_from": "2026-01-01", "water_no_vat": 7.19, "sewerage_no_vat": 3.79, "approval_ref": "Decizia ANRSC 2025/2026" },
         { "effective_from": "2026-11-01", "water_no_vat": 8.81, "sewerage_no_vat": 4.64, "approval_ref": "Decizia ANRSC nr. 152/2026" }
+      ]
+    },
+    {
+      "id": "euro-apavol-ilfov",
+      "name": "Euro Apavol Ilfov",
+      "city": "Voluntari / Ilfov",
+      "region": "București-Ilfov",
+      "counties": ["Ilfov"],
+      "water_no_vat": 8.87,
+      "sewerage_no_vat": 7.64,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.apavol.ro/tarife/",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 7.95, "sewerage_no_vat": 6.84, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 8.87, "sewerage_no_vat": 7.64, "approval_ref": "Decizia ANRSC 2025/2026" }
       ]
     },
     {
@@ -292,6 +308,326 @@
       "history": [
         { "effective_from": "2025-01-01", "water_no_vat": 8.46, "sewerage_no_vat": 6.84, "approval_ref": "Decizia ANRSC 2024" },
         { "effective_from": "2026-01-01", "water_no_vat": 9.44, "sewerage_no_vat": 7.62, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "aquabis-bistrita",
+      "name": "Aquabis Bistrița-Năsăud",
+      "city": "Bistrița",
+      "region": "Nord-Vest",
+      "counties": ["Bistrita-Nasaud"],
+      "water_no_vat": 9.12,
+      "sewerage_no_vat": 7.80,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.aquabis.ro/tarife/",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 8.15, "sewerage_no_vat": 6.95, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 9.12, "sewerage_no_vat": 7.80, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "nova-apaserv-botosani",
+      "name": "Nova Apaserv Botoșani",
+      "city": "Botoșani",
+      "region": "Nord-Est",
+      "counties": ["Botosani"],
+      "water_no_vat": 9.53,
+      "sewerage_no_vat": 6.87,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.apabotosani.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 8.64, "sewerage_no_vat": 6.18, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 9.53, "sewerage_no_vat": 6.87, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "cup-dunarea-braila",
+      "name": "CUP Dunărea Brăila",
+      "city": "Brăila",
+      "region": "Sud-Est",
+      "counties": ["Braila"],
+      "water_no_vat": 10.08,
+      "sewerage_no_vat": 6.62,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.apabraila.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 9.10, "sewerage_no_vat": 5.95, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 10.08, "sewerage_no_vat": 6.62, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "compania-apa-buzau",
+      "name": "Compania de Apă Buzău",
+      "city": "Buzău",
+      "region": "Sud-Est",
+      "counties": ["Buzau"],
+      "water_no_vat": 9.79,
+      "sewerage_no_vat": 6.95,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.cabuzau.ro/tarife/",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 8.95, "sewerage_no_vat": 6.24, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 9.79, "sewerage_no_vat": 6.95, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "aquacaras-resita",
+      "name": "Aquacaraș Caraș-Severin",
+      "city": "Reșița",
+      "region": "Vest",
+      "counties": ["Caras-Severin"],
+      "water_no_vat": 9.81,
+      "sewerage_no_vat": 7.09,
+      "effective_from": "2026-05-15",
+      "approval_ref": "Decizia ANRSC nr. 58/2026 & Hotărârea ADI ACVABANAT",
+      "source_url": "https://www.aquacaras.ro/tarife/",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 8.75, "sewerage_no_vat": 6.30, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-05-15", "water_no_vat": 9.81, "sewerage_no_vat": 7.09, "approval_ref": "Decizia ANRSC nr. 58/2026" }
+      ]
+    },
+    {
+      "id": "hydrokov-covasna",
+      "name": "Hydrokov Sfântu Gheorghe",
+      "city": "Sfântu Gheorghe",
+      "region": "Centru",
+      "counties": ["Covasna"],
+      "water_no_vat": 9.69,
+      "sewerage_no_vat": 6.80,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.hydrokov.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 8.68, "sewerage_no_vat": 6.12, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 9.69, "sewerage_no_vat": 6.80, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "catd-dambovita",
+      "name": "Compania de Apă Târgoviște Dâmbovița",
+      "city": "Târgoviște",
+      "region": "Sud-Muntenia",
+      "counties": ["Dambovita"],
+      "water_no_vat": 9.17,
+      "sewerage_no_vat": 11.07,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.catd.ro/tarife/",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 8.21, "sewerage_no_vat": 9.85, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 9.17, "sewerage_no_vat": 11.07, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "apa-service-giurgiu",
+      "name": "Apa Service Giurgiu",
+      "city": "Giurgiu",
+      "region": "Sud-Muntenia",
+      "counties": ["Giurgiu"],
+      "water_no_vat": 7.69,
+      "sewerage_no_vat": 10.91,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.apagiurgiu.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 6.90, "sewerage_no_vat": 9.75, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 7.69, "sewerage_no_vat": 10.91, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "aparegio-gorj",
+      "name": "Aparegio Gorj",
+      "city": "Târgu Jiu",
+      "region": "Sud-Vest Oltenia",
+      "counties": ["Gorj"],
+      "water_no_vat": 7.37,
+      "sewerage_no_vat": 9.01,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.aparegio.ro/tarife/",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 6.62, "sewerage_no_vat": 8.08, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 7.37, "sewerage_no_vat": 9.01, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "harviz-harghita",
+      "name": "Harviz Miercurea Ciuc",
+      "city": "Miercurea Ciuc",
+      "region": "Centru",
+      "counties": ["Harghita"],
+      "water_no_vat": 6.94,
+      "sewerage_no_vat": 6.49,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.harviz.ro/ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 6.21, "sewerage_no_vat": 5.82, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 6.94, "sewerage_no_vat": 6.49, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "apa-prod-hunedoara",
+      "name": "Apa Prod Deva (Hunedoara)",
+      "city": "Deva",
+      "region": "Vest",
+      "counties": ["Hunedoara"],
+      "water_no_vat": 9.07,
+      "sewerage_no_vat": 5.62,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.apaprod.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 8.15, "sewerage_no_vat": 5.05, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 9.07, "sewerage_no_vat": 5.62, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "secom-mehedinti",
+      "name": "SECOM Mehedinți",
+      "city": "Drobeta-Turnu Severin",
+      "region": "Sud-Vest Oltenia",
+      "counties": ["Mehedinti"],
+      "water_no_vat": 8.43,
+      "sewerage_no_vat": 6.05,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.secom-mehedinti.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 7.56, "sewerage_no_vat": 5.42, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 8.43, "sewerage_no_vat": 6.05, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "apaserv-neamt",
+      "name": "Compania Județeană Apa Serv Neamț",
+      "city": "Piatra Neamț",
+      "region": "Nord-Est",
+      "counties": ["Neamt"],
+      "water_no_vat": 9.95,
+      "sewerage_no_vat": 10.77,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.apaserv.eu/tarife/",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 8.89, "sewerage_no_vat": 9.65, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 9.95, "sewerage_no_vat": 10.77, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "compania-apa-olt",
+      "name": "Compania de Apă Olt",
+      "city": "Slatina",
+      "region": "Sud-Vest Oltenia",
+      "counties": ["Olt"],
+      "water_no_vat": 7.64,
+      "sewerage_no_vat": 7.29,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.caolt.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 6.85, "sewerage_no_vat": 6.54, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 7.64, "sewerage_no_vat": 7.29, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "apaserv-satu-mare",
+      "name": "Apaserv Satu Mare",
+      "city": "Satu Mare",
+      "region": "Nord-Vest",
+      "counties": ["Satu Mare"],
+      "water_no_vat": 7.85,
+      "sewerage_no_vat": 6.84,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.apaservsm.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 7.05, "sewerage_no_vat": 6.14, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 7.85, "sewerage_no_vat": 6.84, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "apaserv-teleorman",
+      "name": "Apa Serv Teleorman",
+      "city": "Alexandria",
+      "region": "Sud-Muntenia",
+      "counties": ["Teleorman"],
+      "water_no_vat": 10.88,
+      "sewerage_no_vat": 7.26,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.apaservteleorman.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 9.76, "sewerage_no_vat": 6.50, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 10.88, "sewerage_no_vat": 7.26, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "aquaserv-tulcea",
+      "name": "Aquaserv Tulcea",
+      "city": "Tulcea",
+      "region": "Sud-Est",
+      "counties": ["Tulcea"],
+      "water_no_vat": 8.82,
+      "sewerage_no_vat": 6.17,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.aquaservtulcea.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 7.91, "sewerage_no_vat": 5.53, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 8.82, "sewerage_no_vat": 6.17, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "apavil-valcea",
+      "name": "Apavil Râmnicu Vâlcea",
+      "city": "Râmnicu Vâlcea",
+      "region": "Sud-Vest Oltenia",
+      "counties": ["Valcea"],
+      "water_no_vat": 6.63,
+      "sewerage_no_vat": 7.56,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.apavil.ro/tarife/",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 5.95, "sewerage_no_vat": 6.78, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 6.63, "sewerage_no_vat": 7.56, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "aquavas-vaslui",
+      "name": "Aquavas Vaslui",
+      "city": "Vaslui",
+      "region": "Nord-Est",
+      "counties": ["Vaslui"],
+      "water_no_vat": 12.32,
+      "sewerage_no_vat": 9.17,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.aquavaslui.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 11.02, "sewerage_no_vat": 8.21, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 12.32, "sewerage_no_vat": 9.17, "approval_ref": "Decizia ANRSC 2025/2026" }
+      ]
+    },
+    {
+      "id": "cup-focsani-vrancea",
+      "name": "CUP Focșani (Vrancea)",
+      "city": "Focșani",
+      "region": "Sud-Est",
+      "counties": ["Vrancea"],
+      "water_no_vat": 9.56,
+      "sewerage_no_vat": 8.35,
+      "effective_from": "2026-01-01",
+      "approval_ref": "Decizia ANRSC 2025/2026",
+      "source_url": "https://www.cupfocsani.ro/tarife",
+      "history": [
+        { "effective_from": "2025-01-01", "water_no_vat": 8.58, "sewerage_no_vat": 7.49, "approval_ref": "Decizia ANRSC 2024" },
+        { "effective_from": "2026-01-01", "water_no_vat": 9.56, "sewerage_no_vat": 8.35, "approval_ref": "Decizia ANRSC 2025/2026" }
       ]
     }
   ]

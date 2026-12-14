@@ -1,6 +1,6 @@
 services:
   timescaledb:
-    image: timescale/timescaledb:latest-pg16
+    image: docker.io/timescale/timescaledb:latest-pg16
     container_name: utilitati-ro-timescaledb
     restart: unless-stopped
     environment:
@@ -19,7 +19,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: docker.io/library/redis:7-alpine
     container_name: utilitati-ro-redis
     restart: unless-stopped
     ports:
@@ -31,20 +31,18 @@ services:
       retries: 5
 
   api:
-    image: node:24-alpine
+    build:
+      context: .
+      dockerfile: backend-dotnet/Dockerfile
     container_name: utilitati-ro-api
-    working_dir: /app/backend
-    command: ["node", "src/server.mjs"]
     restart: unless-stopped
     environment:
-      PORT: 8787
-      HOST: 0.0.0.0
+      ASPNETCORE_URLS: http://0.0.0.0:8787
       DATABASE_URL: postgres://utilitati:${POSTGRES_PASSWORD:-utilitati_dev_pass}@timescaledb:5432/utilitati_ro
       REDIS_URL: redis://redis:6379
+      ENTSOE_API_TOKEN: ${ENTSOE_API_TOKEN:-}
     ports:
       - "8787:8787"
-    volumes:
-      - ./:/app
     depends_on:
       timescaledb:
         condition: service_healthy

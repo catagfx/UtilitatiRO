@@ -329,6 +329,11 @@ export function LiveMarketView({
               </span>
             </div>
           </div>
+          {pzu?.summary.entsoe_avg_eur_mwh != null && (
+            <div className="mt-1.5 text-[11px] text-ink-subtle font-mono tabular-nums">
+              ENTSO-E BZN RO: {fmtNum(pzu.summary.entsoe_avg_eur_mwh, 2)} EUR/MWh
+            </div>
+          )}
         </div>
 
         {/* Cell 3: Min / Max windows today */}

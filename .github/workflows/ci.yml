@@ -6,16 +6,16 @@ on:
   pull_request:
 
 jobs:
-  verify:
+  verify-data-and-node:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Validare seturi de date curatoriate (apă + oferte)
+      - name: Validare seturi de date curatoriate (42 județe apă + oferte)
         run: node data/validate-datasets.mjs
-      - name: Teste unitare parsere OPCOM / Transelectrica & normalizator
+      - name: Teste unitare parsere Node.js
         working-directory: backend
         run: npm test
       - name: Build frontend React + Vite + TypeScript
@@ -23,3 +23,17 @@ jobs:
         run: |
           npm ci
           npm run build
+
+  verify-dotnet-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - name: Restore & Test ASP.NET Core 9 + xUnit
+        run: |
+          dotnet test backend-dotnet/UtilitatiRo.Tests/UtilitatiRo.Tests.csproj -c Release --verbosity normal
+      - name: Build ASP.NET Core 9 Web API
+        run: |
+          dotnet build backend-dotnet/UtilitatiRo.Api/UtilitatiRo.Api.csproj -c Release

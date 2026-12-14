@@ -227,19 +227,57 @@
       "id": "ppc-fix-online",
       "provider_id": "ppc-energie",
       "utility_type": "electricitate",
-      "name": "PPC Energie Fix Online",
+      "name": "PPC Fix",
       "client_type": "casnic",
       "pricing_type": "fix",
       "contract_months": 12,
       "valid_from": "2026-11-01",
       "valid_to": "2026-12-31",
-      "source_url": "https://www.ppcenergy.ro/oferte-energie-electrica/",
-      "active_energy_no_vat": 0.8850,
-      "daily_subscription_no_vat": 0.82,
-      "notes": "Include abonament zilnic fix (~0,99 lei/zi cu TVA); impact ridicat la consumuri sub 150 kWh/lună.",
+      "source_url": "https://www.ppcenergy.ro/energie-electrica/ppc-fix/",
+      "active_energy_no_vat": 0.9250,
+      "daily_subscription_no_vat": 0.2893,
+      "notes": "Monitorizat automat prin scraper HTML (robots.txt permis). Include abonament zilnic 0,35 lei/zi cu TVA.",
       "history": [
-        { "date": "2026-05-01", "active_energy_no_vat": 0.8200, "daily_subscription_no_vat": 0.65 },
-        { "date": "2026-11-01", "active_energy_no_vat": 0.8850, "daily_subscription_no_vat": 0.82 }
+        { "date": "2026-05-01", "active_energy_no_vat": 0.8400, "daily_subscription_no_vat": 0.2893 },
+        { "date": "2026-11-01", "active_energy_no_vat": 0.9250, "daily_subscription_no_vat": 0.2893 }
+      ]
+    },
+    {
+      "id": "ppc-relaxat",
+      "provider_id": "ppc-energie",
+      "utility_type": "electricitate",
+      "name": "PPC Relaxat",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-11-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://www.ppcenergy.ro/energie-electrica/ppc-relaxat/",
+      "active_energy_no_vat": 0.8790,
+      "daily_subscription_no_vat": 0.6529,
+      "notes": "Monitorizat automat prin scraper HTML (robots.txt permis). Include abonament zilnic 0,79 lei/zi cu TVA.",
+      "history": [
+        { "date": "2026-05-01", "active_energy_no_vat": 0.8200, "daily_subscription_no_vat": 0.6529 },
+        { "date": "2026-11-01", "active_energy_no_vat": 0.8790, "daily_subscription_no_vat": 0.6529 }
+      ]
+    },
+    {
+      "id": "ppc-fix-verde",
+      "provider_id": "ppc-energie",
+      "utility_type": "electricitate",
+      "name": "PPC Fix Verde",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-11-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://www.ppcenergy.ro/energie-electrica/ppc-fix-verde/",
+      "active_energy_no_vat": 0.9930,
+      "daily_subscription_no_vat": 0.2893,
+      "notes": "Monitorizat automat prin scraper HTML (robots.txt permis). Energie 100% regenerabilă, abonament 0,35 lei/zi cu TVA.",
+      "history": [
+        { "date": "2026-06-01", "active_energy_no_vat": 0.9350, "daily_subscription_no_vat": 0.2893 },
+        { "date": "2026-11-01", "active_energy_no_vat": 0.9930, "daily_subscription_no_vat": 0.2893 }
       ]
     },
     {

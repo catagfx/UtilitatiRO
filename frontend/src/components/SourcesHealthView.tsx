@@ -43,10 +43,13 @@ export function SourcesHealthView() {
       {health && (
         <section className="bg-surface border border-border rounded grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-border">
           <div className="p-4">
-            <div className="text-xs text-ink-muted">Stare platformă</div>
+            <div className="text-xs text-ink-muted">Stare & Runtime</div>
             <div className="mt-1.5 flex items-center gap-2 font-semibold text-sm text-positive">
-              <CheckCircle2 className="w-4 h-4" />
-              {health.status === 'ok' ? 'Operațional' : 'Degradat'}
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{health.status === 'ok' ? 'Operațional' : 'Degradat'}</span>
+            </div>
+            <div className="mt-1 text-[11px] font-mono text-ink-subtle truncate" title={health.database_engine}>
+              {health.runtime || 'Node.js API'}
             </div>
           </div>
           <div className="p-4">
@@ -54,17 +57,24 @@ export function SourcesHealthView() {
             <div className="mt-1 font-mono tabular-nums text-lg font-semibold text-ink">
               {fmtInt(health.counts.market_prices)}
             </div>
+            <div className="text-[11px] text-ink-subtle truncate">TimescaleDB hypertable</div>
           </div>
           <div className="p-4">
             <div className="text-xs text-ink-muted">Telemetrie SEN</div>
             <div className="mt-1 font-mono tabular-nums text-lg font-semibold text-ink">
               {fmtInt(health.counts.sen_telemetry)}
             </div>
+            <div className="text-[11px] text-ink-subtle">Transelectrica SCADA</div>
           </div>
           <div className="p-4">
-            <div className="text-xs text-ink-muted">Snapshot-uri audit</div>
-            <div className="mt-1 font-mono tabular-nums text-lg font-semibold text-ink">
-              {fmtInt(health.counts.raw_snapshots)}
+            <div className="text-xs text-ink-muted">Redis Cache & Audit</div>
+            <div className="mt-1 font-mono tabular-nums text-sm font-semibold text-ink">
+              {health.redis
+                ? `${health.redis.connected ? 'Conectat' : 'Offline'} (${health.redis.hits}H/${health.redis.misses}M)`
+                : `${fmtInt(health.counts.raw_snapshots)} snapshots`}
+            </div>
+            <div className="text-[11px] font-mono text-ink-subtle">
+              {fmtInt(health.counts.raw_snapshots)} snapshot-uri SHA-256
             </div>
           </div>
           <div className="p-4 flex items-center justify-between gap-2">
@@ -226,19 +236,21 @@ export function SourcesHealthView() {
             <p>
               <strong className="text-ink">1. Flux real-time (piața de energie):</strong> Prețurile PZU sunt
               colectate direct din exporturile oficiale CSV publicate de <strong>OPCOM</strong> la rezoluție de
-              15 minute (96 intervale/zi), iar balanța producție/consum/mix și schimburile transfrontaliere sunt
-              preluate live la 20s din feed-ul public <strong>Transelectrica SEN</strong>.
+              15 minute (96 intervale/zi), cross-verificate cu <strong>ENTSO-E BZN RO</strong>, iar balanța
+              producție/consum/mix și schimburile transfrontaliere sunt preluate live la 20s din feed-ul
+              public <strong>Transelectrica SEN</strong>.
             </p>
             <p>
-              <strong className="text-ink">2. Oferte comerciale (electricitate & gaze):</strong> Catalogul
-              separă explicit componenta de energie activă, tariful reglementat al operatorului de distribuție,
-              transportul, abonamentul zilnic și <strong>TVA 21%</strong>. Pentru gazele casnice este modelată
-              protecția legală OUG nr. 12/2026.
+              <strong className="text-ink">2. Oferte comerciale (electricitate & gaze):</strong> Combină un
+              scraper HTML conform <code className="font-mono">robots.txt</code> (PPC Energie) cu catalogul
+              ANRE/POSF, separând explicit energia activă, distribuția, transportul, abonamentul zilnic,
+              <strong> TVA 21%</strong> și plafonul OUG nr. 12/2026 la gaze casnice.
             </p>
             <p>
-              <strong className="text-ink">3. Apă și canalizare (curatariat oficial):</strong> Tarifele celor 18
-              operatori regionali majori sunt menținute într-un fișier JSON versionat și validat automat, cu
-              referință la decizia <strong>ANRSC</strong> și cota de <strong>TVA 11%</strong>.
+              <strong className="text-ink">3. Apă și canalizare (curatariat oficial):</strong> Tarifele celor 39 de
+              operatori regionali (acoperind integral <strong>42/42 județe</strong>) sunt menținute într-un fișier
+              JSON versionat și validat automat, cu referință la decizia <strong>ANRSC</strong> și cota de{' '}
+              <strong>TVA 11%</strong>.
             </p>
           </div>
 
