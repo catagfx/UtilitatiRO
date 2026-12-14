@@ -1,0 +1,25 @@
+name: CI — UtilitățiRO
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validare seturi de date curatoriate (apă + oferte)
+        run: node data/validate-datasets.mjs
+      - name: Teste unitare parsere OPCOM / Transelectrica & normalizator
+        working-directory: backend
+        run: npm test
+      - name: Build frontend React + Vite + TypeScript
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build

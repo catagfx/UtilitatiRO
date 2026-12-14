@@ -1,0 +1,8 @@
+node_modules/
+frontend/dist/
+backend/.data/
+backend-dotnet/bin/
+backend-dotnet/obj/
+.DS_Store
+*.log
+.env

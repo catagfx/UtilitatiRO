@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #F5F7FA;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #EDF2F7;
+  --color-border: #D8E0EA;
+  --color-border-strong: #B9C6D6;
+  --color-ink: #0F1D2E;
+  --color-ink-muted: #4A5D73;
+  --color-ink-subtle: #6C7E93;
+
+  --color-primary: #155EEF;
+  --color-primary-soft: #EBF2FF;
+  --color-gas: #C2640A;
+  --color-gas-soft: #FEF3E7;
+  --color-water: #0B7A75;
+  --color-water-soft: #E6F6F5;
+  --color-positive: #157A4B;
+  --color-positive-soft: #E8F6EE;
+  --color-negative: #C81E1E;
+  --color-negative-soft: #FDECEC;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Pulse indicator exclusiv pentru starea SSE real-time */
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.live-dot {
+  animation: livePulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
+
+/* MapLibre popup styling matching Daylight Control-Room aesthetic */
+.maplibregl-popup-content {
+  background: #FFFFFF !important;
+  color: #0F1D2E !important;
+  border: 1px solid #B9C6D6 !important;
+  border-radius: 4px !important;
+  padding: 10px 12px !important;
+  box-shadow: 0 4px 16px rgba(15, 29, 46, 0.1) !important;
+  font-family: "Plus Jakarta Sans", sans-serif !important;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  border: 1px solid #D8E0EA !important;
+}

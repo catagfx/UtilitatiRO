@@ -1,0 +1,493 @@
+{
+  "schema_version": "1.0.0",
+  "vat_rate": 0.21,
+  "last_curated_at": "2026-12-15",
+  "gas_protection_cap_ron_kwh_with_vat": 0.31,
+  "gas_protection_ref": "OUG nr. 12/2026 (valabilă până la 31 martie 2027 — clientul plătește minimul dintre prețul contractual și prețul lunar calculat)",
+  "distribution_zones": [
+    {
+      "id": "re-muntenia",
+      "name": "Rețele Electrice Muntenia",
+      "region": "București, Ilfov, Giurgiu",
+      "electricity_dist_no_vat": 0.2450,
+      "electricity_transport_taxes_no_vat": 0.1480,
+      "gas_dist_no_vat": 0.0565,
+      "gas_transport_no_vat": 0.0155
+    },
+    {
+      "id": "re-banat",
+      "name": "Rețele Electrice Banat",
+      "region": "Timiș, Arad, Caraș-Severin, Hunedoara",
+      "electricity_dist_no_vat": 0.2680,
+      "electricity_transport_taxes_no_vat": 0.1480,
+      "gas_dist_no_vat": 0.0610,
+      "gas_transport_no_vat": 0.0155
+    },
+    {
+      "id": "re-dobrogea",
+      "name": "Rețele Electrice Dobrogea",
+      "region": "Constanța, Tulcea, Călărași, Ialomița",
+      "electricity_dist_no_vat": 0.2890,
+      "electricity_transport_taxes_no_vat": 0.1480,
+      "gas_dist_no_vat": 0.0620,
+      "gas_transport_no_vat": 0.0155
+    },
+    {
+      "id": "deer-ts",
+      "name": "DEER — Transilvania Sud",
+      "region": "Brașov, Sibiu, Mureș, Alba, Covasna, Harghita",
+      "electricity_dist_no_vat": 0.2790,
+      "electricity_transport_taxes_no_vat": 0.1480,
+      "gas_dist_no_vat": 0.0595,
+      "gas_transport_no_vat": 0.0155
+    },
+    {
+      "id": "deer-tn",
+      "name": "DEER — Transilvania Nord",
+      "region": "Cluj, Bihor, Maramureș, Sălaj, Satu Mare, Bistrița-Năsăud",
+      "electricity_dist_no_vat": 0.2740,
+      "electricity_transport_taxes_no_vat": 0.1480,
+      "gas_dist_no_vat": 0.0605,
+      "gas_transport_no_vat": 0.0155
+    },
+    {
+      "id": "deer-mn",
+      "name": "DEER — Muntenia Nord",
+      "region": "Prahova, Galați, Buzău, Brăila, Dâmbovița, Vrancea",
+      "electricity_dist_no_vat": 0.2860,
+      "electricity_transport_taxes_no_vat": 0.1480,
+      "gas_dist_no_vat": 0.0585,
+      "gas_transport_no_vat": 0.0155
+    },
+    {
+      "id": "distributie-oltenia",
+      "name": "Distribuție Energie Oltenia",
+      "region": "Dolj, Argeș, Gorj, Mehedinți, Olt, Teleorman, Vâlcea",
+      "electricity_dist_no_vat": 0.3020,
+      "electricity_transport_taxes_no_vat": 0.1480,
+      "gas_dist_no_vat": 0.0625,
+      "gas_transport_no_vat": 0.0155
+    },
+    {
+      "id": "delgaz-grid",
+      "name": "Delgaz Grid (Moldova)",
+      "region": "Iași, Bacău, Suceava, Neamț, Botoșani, Vaslui",
+      "electricity_dist_no_vat": 0.3080,
+      "electricity_transport_taxes_no_vat": 0.1480,
+      "gas_dist_no_vat": 0.0615,
+      "gas_transport_no_vat": 0.0155
+    }
+  ],
+  "providers": [
+    {
+      "id": "hidroelectrica",
+      "name": "Hidroelectrica",
+      "utility_type": "electricitate",
+      "region": "Național",
+      "website_url": "https://www.hidroelectrica.ro/article/978b5449-841c-8d34-2434-b3364266d037"
+    },
+    {
+      "id": "ppc-energie",
+      "name": "PPC Energie",
+      "utility_type": "electricitate",
+      "region": "Național",
+      "website_url": "https://www.ppcenergy.ro/oferte-energie-electrica/"
+    },
+    {
+      "id": "engie-romania",
+      "name": "Engie România",
+      "utility_type": "electricitate",
+      "region": "Național",
+      "website_url": "https://www.engie.ro/energie-electrica/"
+    },
+    {
+      "id": "electrica-furnizare",
+      "name": "Electrica Furnizare",
+      "utility_type": "electricitate",
+      "region": "Național",
+      "website_url": "https://www.electricafurnizare.ro/oferte-energie-electrica/"
+    },
+    {
+      "id": "premier-energy",
+      "name": "Premier Energy",
+      "utility_type": "electricitate",
+      "region": "Național",
+      "website_url": "https://www.premierenergy.ro/oferte/"
+    },
+    {
+      "id": "eon-energie",
+      "name": "E.ON Energie România",
+      "utility_type": "electricitate",
+      "region": "Național",
+      "website_url": "https://www.eon.ro/oferte-energie-electrica"
+    },
+    {
+      "id": "nova-power-gas",
+      "name": "Nova Power & Gas",
+      "utility_type": "gaze",
+      "region": "Național",
+      "website_url": "https://vreaunova.ro/oferte-gaze-naturale/"
+    },
+    {
+      "id": "engie-gaze",
+      "name": "Engie România (Gaze)",
+      "utility_type": "gaze",
+      "region": "Național",
+      "website_url": "https://www.engie.ro/gaze-naturale/"
+    },
+    {
+      "id": "eon-gaze",
+      "name": "E.ON Energie (Gaze)",
+      "utility_type": "gaze",
+      "region": "Național",
+      "website_url": "https://www.eon.ro/oferte-gaze-naturale"
+    },
+    {
+      "id": "ppc-gaze",
+      "name": "PPC Energie (Gaze)",
+      "utility_type": "gaze",
+      "region": "Național",
+      "website_url": "https://www.ppcenergy.ro/oferte-gaze-naturale/"
+    },
+    {
+      "id": "electrica-gaze",
+      "name": "Electrica Furnizare (Gaze)",
+      "utility_type": "gaze",
+      "region": "Național",
+      "website_url": "https://www.electricafurnizare.ro/oferte-gaze-naturale/"
+    },
+    {
+      "id": "premier-gaze",
+      "name": "Premier Energy (Gaze)",
+      "utility_type": "gaze",
+      "region": "Național",
+      "website_url": "https://www.premierenergy.ro/oferte-gaze/"
+    }
+  ],
+  "offers": [
+    {
+      "id": "hidro-viitor-casnic",
+      "provider_id": "hidroelectrica",
+      "utility_type": "electricitate",
+      "name": "Viitor Hidro",
+      "client_type": "casnic",
+      "pricing_type": "variabil",
+      "contract_months": 12,
+      "valid_from": "2026-10-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://posf.ro/comparator?comparatorType=electric",
+      "active_energy_no_vat": 0.5950,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Fără abonament zilnic. Energie 100% regenerabilă din producție hidro proprie.",
+      "history": [
+        { "date": "2026-04-01", "active_energy_no_vat": 0.4530, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-07-01", "active_energy_no_vat": 0.5420, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-10-01", "active_energy_no_vat": 0.5950, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "hidro-fix-casnic",
+      "provider_id": "hidroelectrica",
+      "utility_type": "electricitate",
+      "name": "HidroFix 12",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-10-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://posf.ro/comparator?comparatorType=electric",
+      "active_energy_no_vat": 0.6380,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Preț fix energie activă pe 12 luni, fără abonament zilnic.",
+      "history": [
+        { "date": "2026-06-01", "active_energy_no_vat": 0.5890, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-10-01", "active_energy_no_vat": 0.6380, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "engie-ampero-online",
+      "provider_id": "engie-romania",
+      "utility_type": "electricitate",
+      "name": "Ampero Online Verde",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-11-01",
+      "valid_to": "2027-01-31",
+      "source_url": "https://www.engie.ro/energie-electrica/",
+      "active_energy_no_vat": 0.8720,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Contractare exclusiv online, preț fix pe 12 luni, factură electronică.",
+      "history": [
+        { "date": "2026-05-01", "active_energy_no_vat": 0.8150, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-11-01", "active_energy_no_vat": 0.8720, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "ppc-fix-online",
+      "provider_id": "ppc-energie",
+      "utility_type": "electricitate",
+      "name": "PPC Energie Fix Online",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-11-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://www.ppcenergy.ro/oferte-energie-electrica/",
+      "active_energy_no_vat": 0.8850,
+      "daily_subscription_no_vat": 0.82,
+      "notes": "Include abonament zilnic fix (~0,99 lei/zi cu TVA); impact ridicat la consumuri sub 150 kWh/lună.",
+      "history": [
+        { "date": "2026-05-01", "active_energy_no_vat": 0.8200, "daily_subscription_no_vat": 0.65 },
+        { "date": "2026-11-01", "active_energy_no_vat": 0.8850, "daily_subscription_no_vat": 0.82 }
+      ]
+    },
+    {
+      "id": "premier-pe-home",
+      "provider_id": "premier-energy",
+      "utility_type": "electricitate",
+      "name": "PE Rezidențial Online",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-10-15",
+      "valid_to": "2026-12-31",
+      "source_url": "https://www.premierenergy.ro/oferte/",
+      "active_energy_no_vat": 0.8960,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Preț fix pe 12 luni fără abonament zilnic.",
+      "history": [
+        { "date": "2026-06-01", "active_energy_no_vat": 0.8400, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-10-15", "active_energy_no_vat": 0.8960, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "electrica-stabil-30",
+      "provider_id": "electrica-furnizare",
+      "utility_type": "electricitate",
+      "name": "Stabil 30",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-11-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://www.electricafurnizare.ro/oferte-energie-electrica/",
+      "active_energy_no_vat": 1.0150,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Ofertă concurențială națională cu preț fix al energiei active.",
+      "history": [
+        { "date": "2026-05-01", "active_energy_no_vat": 0.9420, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-11-01", "active_energy_no_vat": 1.0150, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "eon-green-home",
+      "provider_id": "eon-energie",
+      "utility_type": "electricitate",
+      "name": "E.ON Green Home",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-11-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://www.eon.ro/oferte-energie-electrica",
+      "active_energy_no_vat": 1.0680,
+      "daily_subscription_no_vat": 0.45,
+      "notes": "Energie 100% verde + servicii opționale de asistență tehnică.",
+      "history": [
+        { "date": "2026-05-01", "active_energy_no_vat": 0.9950, "daily_subscription_no_vat": 0.35 },
+        { "date": "2026-11-01", "active_energy_no_vat": 1.0680, "daily_subscription_no_vat": 0.45 }
+      ]
+    },
+    {
+      "id": "hidro-business-pro",
+      "provider_id": "hidroelectrica",
+      "utility_type": "electricitate",
+      "name": "Hidro Business IMM",
+      "client_type": "noncasnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-10-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://posf.ro/comparator?comparatorType=electric",
+      "active_energy_no_vat": 0.6750,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Destinată IMM-urilor și persoanelor juridice la joasă tensiune.",
+      "history": [
+        { "date": "2026-06-01", "active_energy_no_vat": 0.6250, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-10-01", "active_energy_no_vat": 0.6750, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "ppc-business-fix",
+      "provider_id": "ppc-energie",
+      "utility_type": "electricitate",
+      "name": "PPC Business Relaxat",
+      "client_type": "noncasnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-11-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://www.ppcenergy.ro/oferte-energie-electrica/",
+      "active_energy_no_vat": 0.9250,
+      "daily_subscription_no_vat": 1.15,
+      "notes": "Pachet IMM cu preț fix și management dedicat al contului.",
+      "history": [
+        { "date": "2026-06-01", "active_energy_no_vat": 0.8750, "daily_subscription_no_vat": 1.00 },
+        { "date": "2026-11-01", "active_energy_no_vat": 0.9250, "daily_subscription_no_vat": 1.15 }
+      ]
+    },
+    {
+      "id": "engie-business-flex",
+      "provider_id": "engie-romania",
+      "utility_type": "electricitate",
+      "name": "Engie Business Fix 12",
+      "client_type": "noncasnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-10-01",
+      "valid_to": "2026-12-31",
+      "source_url": "https://www.engie.ro/energie-electrica/",
+      "active_energy_no_vat": 0.8920,
+      "daily_subscription_no_vat": 0.50,
+      "notes": "Contractare digitală pentru companii, facturare lunară pe index citit.",
+      "history": [
+        { "date": "2026-05-01", "active_energy_no_vat": 0.8400, "daily_subscription_no_vat": 0.50 },
+        { "date": "2026-10-01", "active_energy_no_vat": 0.8920, "daily_subscription_no_vat": 0.50 }
+      ]
+    },
+    {
+      "id": "nova-gaz-fix",
+      "provider_id": "nova-power-gas",
+      "utility_type": "gaze",
+      "name": "Nova Gaz Competitiv",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-10-01",
+      "valid_to": "2027-03-31",
+      "source_url": "https://vreaunova.ro/oferte-gaze-naturale/",
+      "active_energy_no_vat": 0.1720,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Preț contractual sub plafonul de referință OUG 12/2026; fără abonament.",
+      "history": [
+        { "date": "2026-04-01", "active_energy_no_vat": 0.1650, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-10-01", "active_energy_no_vat": 0.1720, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "engie-celsius-casnic",
+      "provider_id": "engie-gaze",
+      "utility_type": "gaze",
+      "name": "Engie Celsius Fix",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-10-01",
+      "valid_to": "2027-03-31",
+      "source_url": "https://www.engie.ro/gaze-naturale/",
+      "active_energy_no_vat": 0.1840,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Facturat la minimul dintre prețul contractual și formula OUG 12/2026.",
+      "history": [
+        { "date": "2026-04-01", "active_energy_no_vat": 0.1780, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-10-01", "active_energy_no_vat": 0.1840, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "eon-actual-gas",
+      "provider_id": "eon-gaze",
+      "utility_type": "gaze",
+      "name": "E.ON Actual Gas",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-10-15",
+      "valid_to": "2027-03-31",
+      "source_url": "https://www.eon.ro/oferte-gaze-naturale",
+      "active_energy_no_vat": 0.2050,
+      "daily_subscription_no_vat": 0.35,
+      "notes": "Protecție legală OUG 12/2026 aplicată automat pe factură până la 31.03.2027.",
+      "history": [
+        { "date": "2026-04-01", "active_energy_no_vat": 0.1920, "daily_subscription_no_vat": 0.29 },
+        { "date": "2026-10-15", "active_energy_no_vat": 0.2050, "daily_subscription_no_vat": 0.35 }
+      ]
+    },
+    {
+      "id": "premier-gaz-home",
+      "provider_id": "premier-gaze",
+      "utility_type": "gaze",
+      "name": "Premier Gaz Rezidențial",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-10-01",
+      "valid_to": "2027-03-31",
+      "source_url": "https://www.premierenergy.ro/oferte-gaze/",
+      "active_energy_no_vat": 0.1940,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Fără abonament zilnic; aplică schema de protecție OUG 12/2026.",
+      "history": [
+        { "date": "2026-04-01", "active_energy_no_vat": 0.1860, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-10-01", "active_energy_no_vat": 0.1940, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "ppc-gaz-online",
+      "provider_id": "ppc-gaze",
+      "utility_type": "gaze",
+      "name": "PPC Gaz Online",
+      "client_type": "casnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-11-01",
+      "valid_to": "2027-03-31",
+      "source_url": "https://www.ppcenergy.ro/oferte-gaze-naturale/",
+      "active_energy_no_vat": 0.2610,
+      "daily_subscription_no_vat": 0.40,
+      "notes": "Prețul contractual depășește referința OUG 12/2026; atent la scadența 31.03.2027.",
+      "history": [
+        { "date": "2026-05-01", "active_energy_no_vat": 0.2280, "daily_subscription_no_vat": 0.30 },
+        { "date": "2026-11-01", "active_energy_no_vat": 0.2610, "daily_subscription_no_vat": 0.40 }
+      ]
+    },
+    {
+      "id": "electrica-gaz-stabil",
+      "provider_id": "electrica-gaze",
+      "utility_type": "gaze",
+      "name": "Gaz Stabil",
+      "client_type": "casnic",
+      "pricing_type": "variabil",
+      "contract_months": 12,
+      "valid_from": "2026-11-01",
+      "valid_to": "2027-03-31",
+      "source_url": "https://www.electricafurnizare.ro/oferte-gaze-naturale/",
+      "active_energy_no_vat": 0.3450,
+      "daily_subscription_no_vat": 0.0,
+      "notes": "Preț contractual sezon rece protejat de formula minimă OUG 12/2026.",
+      "history": [
+        { "date": "2026-05-01", "active_energy_no_vat": 0.2580, "daily_subscription_no_vat": 0.0 },
+        { "date": "2026-11-01", "active_energy_no_vat": 0.3450, "daily_subscription_no_vat": 0.0 }
+      ]
+    },
+    {
+      "id": "engie-gaz-imm",
+      "provider_id": "engie-gaze",
+      "utility_type": "gaze",
+      "name": "Engie Gaz Business IMM",
+      "client_type": "noncasnic",
+      "pricing_type": "fix",
+      "contract_months": 12,
+      "valid_from": "2026-10-01",
+      "valid_to": "2027-03-31",
+      "source_url": "https://www.engie.ro/gaze-naturale/",
+      "active_energy_no_vat": 0.2380,
+      "daily_subscription_no_vat": 0.75,
+      "notes": "Ofertă comercială dedicată IMM-urilor, consum sub 50.000 MWh/an.",
+      "history": [
+        { "date": "2026-04-01", "active_energy_no_vat": 0.2210, "daily_subscription_no_vat": 0.75 },
+        { "date": "2026-10-01", "active_energy_no_vat": 0.2380, "daily_subscription_no_vat": 0.75 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "utilitati-ro-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "test": "node --test src/test/*.test.mjs",
+    "validate-data": "node ../data/validate-datasets.mjs"
+  }
+}
