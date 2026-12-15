@@ -73,6 +73,25 @@ Pentru semnarea `.aab` cu cheia ta de Google Play:
 ./scripts/generate-android-keystore.sh
 ```
 
+## Aplicație iOS (iPhone / iPad)
+
+Același cod Capacitor rulează și pe iOS: platforma nativă e în `frontend/ios`
+(bundle ID `ro.utilitati.app`, iOS 16+), iar workflow-ul
+`.github/workflows/build-ios.yml` verifică build-ul pe macOS la fiecare push
+(artefact `.app` pentru Simulator, fără semnare).
+
+Spre deosebire de APK, instalarea pe un iPhone real cere semnare cu Apple
+ID-ul tău în Xcode (gratuit, valabil 7 zile) sau cont Apple Developer +
+TestFlight. Pașii compleți sunt în [IOS.md](IOS.md):
+
+```bash
+cd frontend
+npm ci
+npm run ios:sync     # build web + cap sync ios
+npm run ios:assets   # iconiță + splash (o singură dată după clonare)
+npm run ios:open     # deschide Xcode
+```
+
 ## Deploy public cu domeniu propriu și HTTPS automat (VPS — Hetzner / DigitalOcean / Contabo)
 
 Proiectul include un kit complet de producție în directorul `deploy/` cu **Caddy 2** (emitere și reînnoire automată de certificate SSL Let's Encrypt, HTTP/3, suport SSE fără buffering) și rețea internă izolată pentru TimescaleDB și Redis.
