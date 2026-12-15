@@ -62,8 +62,13 @@ if (Directory.Exists(staticDir))
 // =============================================================================
 // 1. HEALTH & SYSTEM TELEMETRY (PostgreSQL/TimescaleDB + Redis + Collectors)
 // =============================================================================
-app.MapGet("/health", async (DbRepository repo, RedisCacheService cache, SseBroadcaster sse, CancellationToken ct) =>
+app.MapMethods("/health", ["GET", "HEAD"], async (HttpContext httpCtx, DbRepository repo, RedisCacheService cache, SseBroadcaster sse, CancellationToken ct) =>
 {
+    if (HttpMethods.IsHead(httpCtx.Request.Method))
+    {
+        return Results.Ok();
+    }
+
     try
     {
         var collectors = await repo.GetCollectorRunsAsync(ct);
