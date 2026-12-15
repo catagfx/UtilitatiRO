@@ -26,6 +26,7 @@ import {
   shortHash,
 } from '../utils/format';
 import { getPublicShareLink } from '../utils/share';
+import { resolveWaterOperator, type UserUtilityProfile } from '../utils/profile';
 import { WhatsAppButton } from './WhatsAppButton';
 
 interface LiveMarketViewProps {
@@ -34,6 +35,8 @@ interface LiveMarketViewProps {
   sen: SenResponse | null;
   water: WaterResponse | null;
   selectedCounty: string;
+  userProfile: UserUtilityProfile;
+  onOpenProfileModal: () => void;
   expertMode: boolean;
   currency: Currency;
   resolution: '15m' | '60m';
@@ -67,6 +70,8 @@ export function LiveMarketView({
   sen,
   water,
   selectedCounty,
+  userProfile,
+  onOpenProfileModal,
   expertMode,
   currency,
   resolution,
@@ -465,9 +470,27 @@ export function LiveMarketView({
   const senLatest = sen?.latest;
   const isExporting = (senLatest?.balance_mw ?? 0) < 0;
 
-  const countyWater = water?.by_county[selectedCounty] ?? null;
+  const countyWater = resolveWaterOperator(water, selectedCounty, userProfile.waterOperatorId);
+  const noWaterConnection = userProfile.waterOperatorId === 'none';
+  const noGasConnection = userProfile.gasProviderId === 'none';
   const cheapestElec = countyElec?.offers[0] ?? null;
   const cheapestGas = countyGas?.offers[0] ?? null;
+  const userElecOffer =
+    userProfile.electricityProviderId !== 'other'
+      ? (countyElec?.offers.find((o) => o.provider_id === userProfile.electricityProviderId) ?? null)
+      : null;
+  const userGasOffer =
+    userProfile.gasProviderId !== 'other' && userProfile.gasProviderId !== 'none'
+      ? (countyGas?.offers.find((o) => o.provider_id === userProfile.gasProviderId) ?? null)
+      : null;
+  const elecSavingsAnnualRon =
+    userElecOffer && cheapestElec
+      ? Math.max(0, (userElecOffer.estimate.estimated_monthly_bill_ron - cheapestElec.estimate.estimated_monthly_bill_ron) * 12)
+      : 0;
+  const gasSavingsAnnualRon =
+    userGasOffer && cheapestGas
+      ? Math.max(0, (userGasOffer.estimate.estimated_monthly_bill_ron - cheapestGas.estimate.estimated_monthly_bill_ron) * 12)
+      : 0;
   const latestBrm = gasWholesale?.latest_brm_da ?? null;
 
   const whatsAppSummary = [
@@ -581,27 +604,71 @@ export function LiveMarketView({
           </div>
         </section>
 
-        {/* 2. Unified 3-Column Utility Ledger for User's County (NO competing rainbow buttons!) */}
+        {/* 2. Unified 3-Column Utility Ledger for User's County (personalized to chosen suppliers!) */}
         <section aria-labelledby="county-summary-heading" className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="county-summary-heading" className="text-lg font-bold text-ink">
-              Tarife de referință în județul {countyLabel}
+              {userElecOffer || userGasOffer || noGasConnection || noWaterConnection
+                ? `Utilitățile tale în județul ${countyLabel}`
+                : `Tarife de referință în județul ${countyLabel}`}
             </h2>
-            <span className="text-xs text-ink-subtle">Prețuri finale cu TVA inclus</span>
+            <div className="flex items-center gap-3 text-xs">
+              <span className="text-ink-subtle">Prețuri finale cu TVA inclus</span>
+              <button
+                type="button"
+                onClick={onOpenProfileModal}
+                className="font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Schimbă furnizorii mei
+              </button>
+            </div>
           </div>
 
           <div className="bg-surface border border-border rounded-xl grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border">
             <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
               <div>
-                <div className="text-sm font-semibold text-ink-muted">Curent electric (cel mai mic)</div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink-muted">
+                    {userElecOffer ? `Curent · ${userElecOffer.provider_name}` : 'Curent electric (cel mai mic)'}
+                  </span>
+                  {userElecOffer && elecSavingsAnnualRon < 60 && (
+                    <span className="text-xs font-semibold text-positive">Cel mai bun preț</span>
+                  )}
+                </div>
                 <div className="mt-2 flex items-baseline gap-1.5">
                   <span className="text-3xl font-bold tabular-nums text-ink">
-                    {cheapestElec ? fmtNum(cheapestElec.estimate.effective_price_per_kwh, 2) : '—'}
+                    {userElecOffer
+                      ? fmtNum(userElecOffer.estimate.effective_price_per_kwh, 2)
+                      : cheapestElec
+                        ? fmtNum(cheapestElec.estimate.effective_price_per_kwh, 2)
+                        : '—'}
                   </span>
                   <span className="text-sm text-ink-muted">lei/kWh</span>
                 </div>
                 <p className="mt-2 text-sm text-ink-muted">
-                  {cheapestElec ? (
+                  {userElecOffer && cheapestElec ? (
+                    elecSavingsAnnualRon >= 60 ? (
+                      <>
+                        Aprox.{' '}
+                        <strong className="text-ink tabular-nums">
+                          {fmtNum(userElecOffer.estimate.estimated_monthly_bill_ron, 0)} lei/lună
+                        </strong>{' '}
+                        (2 cam.).{' '}
+                        <span className="text-positive font-semibold">
+                          Poți economisi ~{fmtNum(elecSavingsAnnualRon, 0)} lei/an
+                        </span>{' '}
+                        la {cheapestElec.provider_name}.
+                      </>
+                    ) : (
+                      <>
+                        Ești deja la cel mai bun tarif din {countyLabel} (~
+                        <strong className="text-ink tabular-nums">
+                          {fmtNum(userElecOffer.estimate.estimated_monthly_bill_ron, 0)} lei/lună
+                        </strong>{' '}
+                        la 2 camere).
+                      </>
+                    )
+                  ) : cheapestElec ? (
                     <>
                       <strong className="text-ink">{cheapestElec.provider_name}</strong> · aprox.{' '}
                       <strong className="text-ink tabular-nums">
@@ -619,69 +686,133 @@ export function LiveMarketView({
                 onClick={() => onNavigate('offers', 'electricitate')}
                 className="self-start text-sm font-semibold text-primary hover:underline cursor-pointer"
               >
-                Compară ofertele de curent
+                {userElecOffer && elecSavingsAnnualRon >= 60 ? 'Vezi cum economisești' : 'Compară ofertele de curent'}
               </button>
             </div>
 
             <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-ink-muted">Gaze naturale</span>
-                  <span className="text-xs font-semibold text-positive">Protejat prin lege</span>
-                </div>
-                <div className="mt-2 flex items-baseline gap-1.5">
-                  <span className="text-3xl font-bold tabular-nums text-ink">
-                    {cheapestGas ? fmtNum(cheapestGas.estimate.effective_price_per_kwh, 2) : '—'}
+                  <span className="text-sm font-semibold text-ink-muted truncate">
+                    {noGasConnection
+                      ? 'Gaze naturale'
+                      : userGasOffer
+                        ? `Gaze · ${userGasOffer.provider_name}`
+                        : 'Gaze naturale'}
                   </span>
-                  <span className="text-sm text-ink-muted">lei/kWh</span>
+                  {!noGasConnection && <span className="text-xs font-semibold text-positive shrink-0">Protejat prin lege</span>}
                 </div>
-                <p className="mt-2 text-sm text-ink-muted">
-                  {cheapestGas ? (
-                    <>
-                      <strong className="text-ink">{cheapestGas.provider_name}</strong> · aprox.{' '}
-                      <strong className="text-ink tabular-nums">
-                        {fmtNum(cheapestGas.estimate.estimated_monthly_bill_ron, 0)} lei/lună
-                      </strong>{' '}
-                      într-o lună de iarnă.
-                    </>
-                  ) : (
-                    'Se încarcă ofertele…'
-                  )}
-                </p>
+                {noGasConnection ? (
+                  <>
+                    <div className="mt-2 text-2xl font-bold text-ink">Nu ai gaze</div>
+                    <p className="mt-2 text-sm text-ink-muted">
+                      Ai ales că locuința ta nu folosește gaze naturale. Calculele de buget folosesc doar curent și apă.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="mt-2 flex items-baseline gap-1.5">
+                      <span className="text-3xl font-bold tabular-nums text-ink">
+                        {userGasOffer
+                          ? fmtNum(userGasOffer.estimate.effective_price_per_kwh, 2)
+                          : cheapestGas
+                            ? fmtNum(cheapestGas.estimate.effective_price_per_kwh, 2)
+                            : '—'}
+                      </span>
+                      <span className="text-sm text-ink-muted">lei/kWh</span>
+                    </div>
+                    <p className="mt-2 text-sm text-ink-muted">
+                      {userGasOffer && cheapestGas ? (
+                        gasSavingsAnnualRon >= 60 ? (
+                          <>
+                            Aprox.{' '}
+                            <strong className="text-ink tabular-nums">
+                              {fmtNum(userGasOffer.estimate.estimated_monthly_bill_ron, 0)} lei/lună
+                            </strong>{' '}
+                            iarna.{' '}
+                            <span className="text-positive font-semibold">
+                              Economie ~{fmtNum(gasSavingsAnnualRon, 0)} lei/an
+                            </span>{' '}
+                            la {cheapestGas.provider_name}.
+                          </>
+                        ) : (
+                          <>
+                            Tarif protejat prin plafonul legal (~
+                            <strong className="text-ink tabular-nums">
+                              {fmtNum(userGasOffer.estimate.estimated_monthly_bill_ron, 0)} lei/lună
+                            </strong>{' '}
+                            într-o lună de iarnă).
+                          </>
+                        )
+                      ) : cheapestGas ? (
+                        <>
+                          <strong className="text-ink">{cheapestGas.provider_name}</strong> · aprox.{' '}
+                          <strong className="text-ink tabular-nums">
+                            {fmtNum(cheapestGas.estimate.estimated_monthly_bill_ron, 0)} lei/lună
+                          </strong>{' '}
+                          într-o lună de iarnă.
+                        </>
+                      ) : (
+                        'Se încarcă ofertele…'
+                      )}
+                    </p>
+                  </>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('offers', 'gaze')}
-                className="self-start text-sm font-semibold text-primary hover:underline cursor-pointer"
-              >
-                Compară ofertele la gaze
-              </button>
+              {noGasConnection ? (
+                <button
+                  type="button"
+                  onClick={onOpenProfileModal}
+                  className="self-start text-sm font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  Adaugă furnizor de gaze
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('offers', 'gaze')}
+                  className="self-start text-sm font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  Compară ofertele la gaze
+                </button>
+              )}
             </div>
 
             <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
               <div>
                 <div className="text-sm font-semibold text-ink-muted truncate">
-                  Apă și canal · {countyWater?.name || countyLabel}
+                  Apă și canal · {noWaterConnection ? 'Puț propriu' : countyWater?.name || countyLabel}
                 </div>
-                <div className="mt-2 flex items-baseline gap-1.5">
-                  <span className="text-3xl font-bold tabular-nums text-ink">
-                    {countyWater ? fmtNum(countyWater.total_with_vat, 2) : '—'}
-                  </span>
-                  <span className="text-sm text-ink-muted">lei/m³</span>
-                </div>
-                <p className="mt-2 text-sm text-ink-muted">
-                  {countyWater ? (
-                    <>
-                      Apă {fmtNum(countyWater.water_with_vat, 2)} lei + canal {fmtNum(countyWater.sewerage_with_vat, 2)} lei · aprox.{' '}
-                      <strong className="text-ink tabular-nums">
-                        {fmtNum(countyWater.total_with_vat * 8, 0)} lei/lună
-                      </strong>{' '}
-                      (2 persoane).
-                    </>
-                  ) : (
-                    'Se încarcă tarifele…'
-                  )}
-                </p>
+                {noWaterConnection ? (
+                  <>
+                    <div className="mt-2 text-2xl font-bold text-ink">Fără factură</div>
+                    <p className="mt-2 text-sm text-ink-muted">
+                      Ai ales puț propriu / fără racordare la rețea. Poți verifica oricând tarifele din țară pe hartă.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="mt-2 flex items-baseline gap-1.5">
+                      <span className="text-3xl font-bold tabular-nums text-ink">
+                        {countyWater ? fmtNum(countyWater.total_with_vat, 2) : '—'}
+                      </span>
+                      <span className="text-sm text-ink-muted">lei/m³</span>
+                    </div>
+                    <p className="mt-2 text-sm text-ink-muted">
+                      {countyWater ? (
+                        <>
+                          Apă {fmtNum(countyWater.water_with_vat, 2)} lei + canal {fmtNum(countyWater.sewerage_with_vat, 2)} lei · aprox.{' '}
+                          <strong className="text-ink tabular-nums">
+                            {fmtNum(countyWater.total_with_vat * 8, 0)} lei/lună
+                          </strong>{' '}
+                          (2 persoane).
+                        </>
+                      ) : (
+                        'Se încarcă tarifele…'
+                      )}
+                    </p>
+                  </>
+                )}
               </div>
               <button
                 type="button"

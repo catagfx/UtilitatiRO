@@ -17,11 +17,18 @@ import { cn } from '../utils/cn';
 import { getCountyLabel, getZoneForCounty } from '../utils/counties';
 import { convertCurrency, fmtInt, fmtNum } from '../utils/format';
 import { getPublicShareLink } from '../utils/share';
+import {
+  getElecProviderLabel,
+  getGasProviderLabel,
+  resolveWaterOperator,
+  type UserUtilityProfile,
+} from '../utils/profile';
 import { WhatsAppButton } from './WhatsAppButton';
 
 interface HouseCostViewProps {
   selectedCounty: string;
   water: WaterResponse | null;
+  userProfile: UserUtilityProfile;
   expertMode: boolean;
   currency: Currency;
   fxEurRon: number;
@@ -89,6 +96,7 @@ function computeEstimatedConsumptions(
 export function HouseCostView({
   selectedCounty,
   water,
+  userProfile,
   expertMode,
   currency,
   fxEurRon,
@@ -98,7 +106,15 @@ export function HouseCostView({
   const [season, setSeason] = useState<Season>('iarna');
   const [dwelling, setDwelling] = useState<DwellingId>('ap2');
   const [persons, setPersons] = useState<number>(2);
-  const [heating, setHeating] = useState<HeatingMode>('centrala_gaze');
+  const [heating, setHeating] = useState<HeatingMode>(() =>
+    userProfile.gasProviderId === 'none' ? 'doar_electric' : 'centrala_gaze',
+  );
+
+  useEffect(() => {
+    if (userProfile.gasProviderId === 'none') {
+      setHeating('doar_electric');
+    }
+  }, [userProfile.gasProviderId]);
 
   const [showCustom, setShowCustom] = useState(false);
   const [customElec, setCustomElec] = useState<number | null>(null);
@@ -166,34 +182,54 @@ export function HouseCostView({
     };
   }, [zoneId, elecKwh, gasKwh, effectiveVat]);
 
-  const waterOp = water?.by_county[selectedCounty] ?? null;
+  const noWaterConnection = userProfile.waterOperatorId === 'none';
+  const waterOp = resolveWaterOperator(water, selectedCounty, userProfile.waterOperatorId);
   const waterUnitRon = waterOp ? (effectiveVat ? waterOp.total_with_vat : waterOp.total_no_vat) : 0;
-  const waterMonthlyRon = waterUnitRon * waterM3;
+  const waterMonthlyRon = noWaterConnection ? 0 : waterUnitRon * waterM3;
 
   const elecBest = elecData?.offers[0] ?? null;
   const elecWorst = elecData && elecData.offers.length > 1 ? elecData.offers[elecData.offers.length - 1] : elecBest;
+  const userElecOffer =
+    userProfile.electricityProviderId !== 'other'
+      ? (elecData?.offers.find((o) => o.provider_id === userProfile.electricityProviderId) ?? null)
+      : null;
+
   const elecMonthlyBestRon = elecBest?.estimate.estimated_monthly_bill_ron ?? 0;
-  const elecMonthlyWorstRon = elecWorst?.estimate.estimated_monthly_bill_ron ?? elecMonthlyBestRon;
+  const elecCompareOffer = userElecOffer ?? elecWorst;
+  const elecMonthlyWorstRon = elecCompareOffer?.estimate.estimated_monthly_bill_ron ?? elecMonthlyBestRon;
 
   const gasBest = gasKwh > 0 ? (gasData?.offers[0] ?? null) : null;
   const gasWorst =
     gasKwh > 0 && gasData && gasData.offers.length > 1
       ? gasData.offers[gasData.offers.length - 1]
       : gasBest;
+  const userGasOffer =
+    gasKwh > 0 && userProfile.gasProviderId !== 'other' && userProfile.gasProviderId !== 'none'
+      ? (gasData?.offers.find((o) => o.provider_id === userProfile.gasProviderId) ?? null)
+      : null;
+
   const gasMonthlyBestRon = gasBest ? gasBest.estimate.estimated_monthly_bill_ron : 0;
-  const gasMonthlyWorstRon = gasWorst ? gasWorst.estimate.estimated_monthly_bill_ron : 0;
+  const gasCompareOffer = userGasOffer ?? gasWorst;
+  const gasMonthlyWorstRon = gasCompareOffer ? gasCompareOffer.estimate.estimated_monthly_bill_ron : 0;
+
+  const hasPersonalCompare = Boolean(userElecOffer || userGasOffer);
+  const personalProvidersSummary = [
+    userElecOffer ? getElecProviderLabel(userProfile.electricityProviderId) : null,
+    userGasOffer ? getGasProviderLabel(userProfile.gasProviderId) : null,
+  ]
+    .filter(Boolean)
+    .join(' + ');
 
   const totalMonthlyBestRon = elecMonthlyBestRon + gasMonthlyBestRon + waterMonthlyRon;
   const totalMonthlyWorstRon = elecMonthlyWorstRon + gasMonthlyWorstRon + waterMonthlyRon;
 
   // Realistic 12-month estimate: 5 winter months + 7 summer/shoulder months
   const elecUnitBest = elecBest?.estimate.effective_price_per_kwh ?? 0;
-  const elecUnitWorst = elecWorst?.estimate.effective_price_per_kwh ?? elecUnitBest;
+  const elecUnitWorst = elecCompareOffer?.estimate.effective_price_per_kwh ?? elecUnitBest;
   const gasUnitBest = gasData?.offers[0]?.estimate.effective_price_per_kwh ?? 0;
   const gasUnitWorst =
-    gasData && gasData.offers.length > 1
-      ? gasData.offers[gasData.offers.length - 1].estimate.effective_price_per_kwh
-      : gasUnitBest;
+    (userGasOffer ?? (gasData && gasData.offers.length > 1 ? gasData.offers[gasData.offers.length - 1] : null))
+      ?.estimate.effective_price_per_kwh ?? gasUnitBest;
 
   const realisticAnnualBestRon =
     customElec !== null || customGas !== null || customWater !== null
@@ -520,7 +556,9 @@ export function HouseCostView({
           </div>
 
           <div className="p-5">
-            <div className="text-xs font-medium text-ink-muted">Cu ofertele cele mai scumpe</div>
+            <div className="text-xs font-medium text-ink-muted">
+              {hasPersonalCompare ? `Cu furnizorii tăi (${personalProvidersSummary})` : 'Cu ofertele cele mai scumpe'}
+            </div>
             <div className="mt-1 text-2xl font-bold tabular-nums text-ink">
               ~{fmtNum(convertCurrency(realisticAnnualWorstRon, effectiveCurrency, fxEurRon), 0)} {moneyUnit}/an
             </div>
@@ -530,14 +568,20 @@ export function HouseCostView({
           </div>
 
           <div className="p-5">
-            <div className="text-xs font-medium text-ink-muted">Economie posibilă pe an</div>
+            <div className="text-xs font-medium text-ink-muted">
+              {hasPersonalCompare ? 'Economia ta posibilă pe an' : 'Economie posibilă pe an'}
+            </div>
             <div className="mt-1 text-2xl font-bold tabular-nums text-positive">
               {annualSavingsRon >= 50
                 ? `~${fmtNum(convertCurrency(annualSavingsRon, effectiveCurrency, fxEurRon), 0)} ${moneyUnit}/an`
-                : 'Minimă'}
+                : hasPersonalCompare
+                  ? 'Ești deja la cel mai bun preț'
+                  : 'Minimă'}
             </div>
             <div className="text-xs text-ink-subtle mt-1">
-              Alegând cel mai avantajos furnizor de curent și gaze
+              {hasPersonalCompare
+                ? 'Față de furnizorii selectați în profilul tău'
+                : 'Alegând cel mai avantajos furnizor de curent și gaze'}
             </div>
           </div>
         </div>
@@ -681,21 +725,33 @@ export function HouseCostView({
               <div className="flex items-center gap-2 font-semibold text-ink">
                 <Droplets className="size-4 text-water shrink-0" aria-hidden="true" />
                 <span>Apă și canalizare</span>
-                <span className="text-xs font-normal text-ink-subtle tabular-nums">({waterM3} m³/lună)</span>
+                <span className="text-xs font-normal text-ink-subtle tabular-nums">
+                  ({noWaterConnection ? 'puț propriu' : `${waterM3} m³/lună`})
+                </span>
               </div>
               <div className="text-xs text-ink-muted pl-6">
-                Operator {countyLabel}: <strong className="text-ink">{waterOp?.name || '—'}</strong> ·{' '}
-                {waterOp
-                  ? `${fmtNum(convertCurrency(waterUnitRon, effectiveCurrency, fxEurRon), 2)} ${moneyUnit}/m³`
-                  : '—'}
+                {noWaterConnection ? (
+                  'Ai selectat puț propriu / fără racordare la rețea în profilul tău'
+                ) : (
+                  <>
+                    Operator {countyLabel}: <strong className="text-ink">{waterOp?.name || '—'}</strong> ·{' '}
+                    {waterOp
+                      ? `${fmtNum(convertCurrency(waterUnitRon, effectiveCurrency, fxEurRon), 2)} ${moneyUnit}/m³`
+                      : '—'}
+                  </>
+                )}
               </div>
             </div>
             <div className="flex items-center justify-between sm:justify-end gap-5 pl-6 sm:pl-0">
               <div className="text-right">
                 <div className="text-lg font-bold tabular-nums text-ink">
-                  ~{fmtNum(convertCurrency(waterMonthlyRon, effectiveCurrency, fxEurRon), 0)} {moneyUnit}/lună
+                  {noWaterConnection
+                    ? `0 ${moneyUnit}/lună`
+                    : `~${fmtNum(convertCurrency(waterMonthlyRon, effectiveCurrency, fxEurRon), 0)} ${moneyUnit}/lună`}
                 </div>
-                <div className="text-xs text-ink-subtle">Tarif unic aprobat ANRSC</div>
+                <div className="text-xs text-ink-subtle">
+                  {noWaterConnection ? 'Fără factură lunară' : 'Tarif unic aprobat ANRSC'}
+                </div>
               </div>
               <button
                 type="button"

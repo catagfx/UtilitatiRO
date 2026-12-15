@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { HouseCostView } from './components/HouseCostView';
 import { LiveMarketView } from './components/LiveMarketView';
 import { OfferComparatorView } from './components/OfferComparatorView';
+import { OnboardingProfileModal } from './components/OnboardingProfileModal';
 import { SourcesHealthView } from './components/SourcesHealthView';
 import { WaterMapView } from './components/WaterMapView';
 import { useLiveStream } from './hooks/useLiveStream';
@@ -19,6 +20,7 @@ import type {
 } from './types/api';
 import { cn } from './utils/cn';
 import { ROMANIA_COUNTIES } from './utils/counties';
+import { loadSavedProfile, saveProfile, type UserUtilityProfile } from './utils/profile';
 
 const VALID_TABS: TabId[] = ['live', 'offers', 'house', 'water', 'alerts', 'health'];
 const VALID_COUNTY_KEYS = new Set(ROMANIA_COUNTIES.map((c) => c.key));
@@ -52,6 +54,17 @@ export function App() {
       // ignore
     }
     return 'Brasov';
+  });
+
+  const [userProfile, setUserProfile] = useState<UserUtilityProfile>(() => loadSavedProfile(selectedCounty));
+  const [profileModalOpen, setProfileModalOpen] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('onboarding') === '1') return true;
+    const saved = loadSavedProfile('Brasov');
+    if (saved.completed) return false;
+    // Nu întrerupem pe cineva care deschide un link direct de pe WhatsApp (?tab=...) sau ?mode=expert
+    if (params.has('tab') || params.get('mode') === 'expert') return false;
+    return true;
   });
 
   const [presetUtility, setPresetUtility] = useState<'electricitate' | 'gaze'>('electricitate');
@@ -90,14 +103,35 @@ export function App() {
 
   const handleCountyChange = (county: string) => {
     setSelectedCounty(county);
-    try {
-      localStorage.setItem('utilitati_county', county);
-    } catch {
-      // ignore
-    }
+    setUserProfile((prev) => {
+      const next = { ...prev, county };
+      saveProfile(next);
+      return next;
+    });
     const url = new URL(window.location.href);
     url.searchParams.set('judet', county);
     window.history.replaceState({}, '', url.toString());
+  };
+
+  const handleSaveProfile = (next: UserUtilityProfile) => {
+    const completedProfile = { ...next, completed: true };
+    setUserProfile(completedProfile);
+    setSelectedCounty(completedProfile.county);
+    saveProfile(completedProfile);
+    setProfileModalOpen(false);
+    const url = new URL(window.location.href);
+    url.searchParams.set('judet', completedProfile.county);
+    url.searchParams.delete('onboarding');
+    window.history.replaceState({}, '', url.toString());
+  };
+
+  const handleSkipProfile = () => {
+    setUserProfile((prev) => {
+      const dismissed = { ...prev, completed: true };
+      saveProfile(dismissed);
+      return dismissed;
+    });
+    setProfileModalOpen(false);
   };
 
   const handleNavigate = (tab: TabId, utility?: 'electricitate' | 'gaze') => {
@@ -186,6 +220,8 @@ export function App() {
         onTabChange={handleTabChange}
         selectedCounty={selectedCounty}
         onCountyChange={handleCountyChange}
+        userProfile={userProfile}
+        onOpenProfileModal={() => setProfileModalOpen(true)}
         expertMode={expertMode}
         onExpertModeChange={handleExpertModeChange}
         currency={currency}
@@ -229,6 +265,8 @@ export function App() {
             sen={sen}
             water={water}
             selectedCounty={selectedCounty}
+            userProfile={userProfile}
+            onOpenProfileModal={() => setProfileModalOpen(true)}
             expertMode={expertMode}
             currency={currency}
             resolution={resolution}
@@ -245,6 +283,7 @@ export function App() {
           <OfferComparatorView
             selectedCounty={selectedCounty}
             initialUtility={presetUtility}
+            userProfile={userProfile}
             expertMode={expertMode}
             currency={currency}
             fxEurRon={fxEurRon}
@@ -256,6 +295,7 @@ export function App() {
           <HouseCostView
             selectedCounty={selectedCounty}
             water={water}
+            userProfile={userProfile}
             expertMode={expertMode}
             currency={currency}
             fxEurRon={fxEurRon}
@@ -326,6 +366,13 @@ export function App() {
           </div>
         </div>
       </footer>
+      <OnboardingProfileModal
+        open={profileModalOpen}
+        initialProfile={userProfile}
+        water={water}
+        onSave={handleSaveProfile}
+        onSkip={handleSkipProfile}
+      />
     </div>
   );
 }

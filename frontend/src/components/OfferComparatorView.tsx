@@ -20,11 +20,13 @@ import { cn } from '../utils/cn';
 import { getCountyLabel, getZoneForCounty } from '../utils/counties';
 import { convertCurrency, fmtInt, fmtNum, fmtShortDateRo, shortHash } from '../utils/format';
 import { getPublicShareLink } from '../utils/share';
+import type { UserUtilityProfile } from '../utils/profile';
 import { WhatsAppButton } from './WhatsAppButton';
 
 interface OfferComparatorViewProps {
   selectedCounty: string;
   initialUtility?: 'electricitate' | 'gaze';
+  userProfile: UserUtilityProfile;
   expertMode: boolean;
   currency: Currency;
   fxEurRon: number;
@@ -173,9 +175,15 @@ function parseLocalBillText(text: string, fileName: string): ParsedBillInfo {
   };
 }
 
+function profileProviderForUtility(profile: UserUtilityProfile, util: 'electricitate' | 'gaze'): string {
+  const id = util === 'gaze' ? profile.gasProviderId : profile.electricityProviderId;
+  return id && id !== 'other' && id !== 'none' ? id : 'unknown';
+}
+
 export function OfferComparatorView({
   selectedCounty,
   initialUtility = 'electricitate',
+  userProfile,
   expertMode,
   currency,
   fxEurRon,
@@ -194,7 +202,9 @@ export function OfferComparatorView({
   const [checkMode, setCheckMode] = useState<'manual' | 'file'>('manual');
   const [billAmountInput, setBillAmountInput] = useState<string>(initialUtility === 'gaze' ? '420' : '320');
   const [billKwhInput, setBillKwhInput] = useState<string>('');
-  const [currentProviderId, setCurrentProviderId] = useState<string>('unknown');
+  const [currentProviderId, setCurrentProviderId] = useState<string>(() =>
+    profileProviderForUtility(userProfile, initialUtility),
+  );
   const [parsedBill, setParsedBill] = useState<ParsedBillInfo | null>(null);
   const [showSwitchGuide, setShowSwitchGuide] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -204,9 +214,9 @@ export function OfferComparatorView({
     setConsumption(initialUtility === 'gaze' ? 1200 : 220);
     setBillAmountInput(initialUtility === 'gaze' ? '420' : '320');
     setBillKwhInput('');
-    setCurrentProviderId('unknown');
+    setCurrentProviderId(profileProviderForUtility(userProfile, initialUtility));
     setExpandedId(null);
-  }, [initialUtility]);
+  }, [initialUtility, userProfile.electricityProviderId, userProfile.gasProviderId]);
 
   const effectiveZone = expertMode && zoneOverride ? zoneOverride : getZoneForCounty(selectedCounty);
   const effectiveVat = expertMode ? includeVat : true;
@@ -219,7 +229,7 @@ export function OfferComparatorView({
     setConsumption(next === 'gaze' ? 1200 : 220);
     setBillAmountInput(next === 'gaze' ? '420' : '320');
     setBillKwhInput('');
-    setCurrentProviderId('unknown');
+    setCurrentProviderId(profileProviderForUtility(userProfile, next));
     setParsedBill(null);
     setExpandedId(null);
   };
@@ -850,13 +860,19 @@ export function OfferComparatorView({
         <div className="bg-surface border border-border rounded-xl divide-y divide-border overflow-hidden">
           {offers.map((offer) => {
             const expanded = expandedId === offer.id;
+            const isUserProvider = currentProviderId !== 'unknown' && offer.provider_id === currentProviderId;
             const billDisp = convertCurrency(offer.estimate.estimated_monthly_bill_ron, effectiveCurrency, fxEurRon);
             const unitDisp = convertCurrency(offer.estimate.effective_price_per_kwh, effectiveCurrency, fxEurRon);
             const diffDisp = convertCurrency(offer.diff_vs_cheapest_ron, effectiveCurrency, fxEurRon);
             const subWithVat = convertCurrency(offer.estimate.daily_subscription_with_vat, effectiveCurrency, fxEurRon);
 
             return (
-              <div key={offer.id} className={cn(offer.rank === 1 && 'bg-positive-soft/25')}>
+              <div
+                key={offer.id}
+                className={cn(
+                  offer.rank === 1 ? 'bg-positive-soft/25' : isUserProvider ? 'bg-primary-soft/35' : undefined,
+                )}
+              >
                 <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   {/* Left: Provider + Plain Badges */}
                   <div className="space-y-1.5 min-w-0">
@@ -873,6 +889,11 @@ export function OfferComparatorView({
                       </span>
                       <h3 className="text-base font-bold text-ink">{offer.provider_name}</h3>
                       <span className="text-sm text-ink-muted">— {offer.name}</span>
+                      {isUserProvider && (
+                        <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary text-xs font-semibold">
+                          Furnizorul tău actual
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-8 text-xs text-ink-muted">

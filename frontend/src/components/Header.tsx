@@ -7,18 +7,22 @@ import {
   MapPin,
   Server,
   SlidersHorizontal,
+  UserCog,
   Zap,
 } from 'lucide-react';
 import type { Currency, TabId } from '../types/api';
 import { cn } from '../utils/cn';
 import { ROMANIA_COUNTIES } from '../utils/counties';
 import { fmtNum } from '../utils/format';
+import { hasSelectedPersonalProviders, type UserUtilityProfile } from '../utils/profile';
 
 interface HeaderProps {
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
   selectedCounty: string;
   onCountyChange: (county: string) => void;
+  userProfile: UserUtilityProfile;
+  onOpenProfileModal: () => void;
   expertMode: boolean;
   onExpertModeChange: (expert: boolean) => void;
   currency: Currency;
@@ -36,6 +40,8 @@ export function Header({
   onTabChange,
   selectedCounty,
   onCountyChange,
+  userProfile,
+  onOpenProfileModal,
   expertMode,
   onExpertModeChange,
   currency,
@@ -94,10 +100,10 @@ export function Header({
             </span>
           </button>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <label
               htmlFor="global-county-select"
-              className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-lg bg-canvas border border-border text-sm text-ink cursor-pointer hover:border-border-strong transition-colors duration-150"
+              className="inline-flex items-center gap-1.5 min-h-10 px-2.5 sm:px-3 rounded-lg bg-canvas border border-border text-sm text-ink cursor-pointer hover:border-border-strong transition-colors duration-150"
             >
               <MapPin className="size-4 text-primary shrink-0" aria-hidden="true" />
               <span className="hidden lg:inline text-ink-muted">Județ:</span>
@@ -106,7 +112,7 @@ export function Header({
                 name="judet"
                 value={selectedCounty}
                 onChange={(e) => onCountyChange(e.target.value)}
-                className="font-semibold text-ink bg-transparent focus-visible:outline-none cursor-pointer max-w-[125px] sm:max-w-none"
+                className="font-semibold text-ink bg-transparent focus-visible:outline-none cursor-pointer max-w-[105px] sm:max-w-none"
               >
                 {ROMANIA_COUNTIES.map((c) => (
                   <option key={c.key} value={c.key} className="bg-surface text-ink">
@@ -115,6 +121,21 @@ export function Header({
                 ))}
               </select>
             </label>
+
+            <button
+              type="button"
+              onClick={onOpenProfileModal}
+              aria-label="Configurează furnizorii mei de utilități"
+              className={cn(
+                'inline-flex items-center gap-1.5 min-h-10 px-2.5 sm:px-3 rounded-lg border text-xs font-semibold transition-colors duration-150 cursor-pointer shrink-0',
+                hasSelectedPersonalProviders(userProfile)
+                  ? 'bg-primary-soft border-primary/30 text-primary hover:bg-primary-soft/80'
+                  : 'bg-surface border-border text-ink hover:bg-canvas hover:border-border-strong',
+              )}
+            >
+              <UserCog className="size-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Furnizorii mei</span>
+            </button>
 
             <div
               className="hidden md:inline-flex items-center gap-2 px-2.5 py-1.5 text-xs text-ink-muted"
