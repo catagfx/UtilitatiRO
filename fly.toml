@@ -1,0 +1,36 @@
+# Configurație alternativă pentru deploy rapid pe Fly.io cu domeniu propriu + HTTPS automat
+# Pași:
+#   1. fly launch --no-deploy --copy-config
+#   2. fly secrets set DATABASE_URL="postgres://..." REDIS_URL="redis://..."
+#   3. fly deploy
+#   4. fly certs create utilitati.exemplu.ro
+
+app = "utilitati-ro-live"
+primary_region = "otp"
+
+[build]
+  dockerfile = "deploy/Dockerfile.prod"
+
+[env]
+  ASPNETCORE_URLS = "http://0.0.0.0:8787"
+  ASPNETCORE_ENVIRONMENT = "Production"
+  DATA_DIR = "/app/data"
+  FRONTEND_DIST = "/app/frontend/dist"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "25s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

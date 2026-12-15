@@ -103,4 +103,27 @@ public sealed class ParserAndNormalizerTests
         Assert.True(gas.GasCapApplied);
         Assert.Equal(310.0, gas.EstimatedMonthlyBillRon);
     }
+
+    [Fact]
+    public void BrmAndTtfGasParsers_ExtractWholesaleGasPrices()
+    {
+        const string sampleBrm = """
+            [
+              {"nameRo":"BRMGAS_DA16_M12_2026","avgPrice":396.0365,"qtyEn":73884.0},
+              {"nameRo":"BRMGAS_WD15_M12_2026","avgPrice":392.7583,"qtyEn":6604.0},
+              {"nameRo":"BRMWK_12-12-2026","avgPrice":419.42,"qtyEn":156192.0}
+            ]
+            """;
+        var brm = BrmGasCollector.ParseBrmQuotesJson(sampleBrm, 5.3487);
+        Assert.Equal(2, brm.Count);
+        Assert.Contains(brm, p => p.Market == "BRM_GAS_DA" && p.DeliveryDate == "2026-12-16" && p.PriceRonMwh == 396.04);
+        Assert.Contains(brm, p => p.Market == "BRM_GAS_WD" && p.DeliveryDate == "2026-12-15" && p.PriceRonMwh == 392.76);
+
+        const string sampleTtf = """
+            {"chart":{"result":[{"timestamp":[1797206400,1797292800],"indicators":{"quote":[{"close":[70.39,71.10]}]}}]}}
+            """;
+        var ttf = BrmGasCollector.ParseTtfYahooJson(sampleTtf, 5.3487);
+        Assert.Equal(2, ttf.Count);
+        Assert.Equal(71.10, ttf[^1].PriceEurMwh);
+    }
 }

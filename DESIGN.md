@@ -1,31 +1,34 @@
 ---
-version: 2.0
-name: UtilitățiRO — Clar, Prietenos și Accesibil (cu Mod Avansat)
-description: Sistem de design centrat pe oameni obișnuiți din România (zero jargon în modul implicit, ținte mari de apăsare, unități familiare lei/kWh și lei/lună, cu Mod Avansat opțional pentru date tehnice).
+version: 3.0
+name: UtilitățiRO — Editorial Utility Observatory (Anti-Slop)
+description: Sistem de design editorial, sobru și ușor de citit pentru gospodării din România (zero AI slop, un singur accent primar #0F52BA, zero gradiente, dialog de confirmare pentru ștergeri, Mod Avansat opțional).
 colors:
-  canvas: "#F6F8FB"
+  canvas: "#F5F6F8"
   surface: "#FFFFFF"
-  surface-subtle: "#EEF2F7"
-  border: "#DCE4EE"
-  border-strong: "#B8C5D6"
-  ink: "#102033"
-  ink-muted: "#44576D"
-  ink-subtle: "#66798F"
-  primary: "#1459E6"
-  primary-soft: "#EBF2FF"
-  gas: "#C25E0A"
-  gas-soft: "#FFF4E8"
-  water: "#0A7B75"
-  water-soft: "#E7F7F6"
-  positive: "#127A48"
-  positive-soft: "#E7F7EE"
-  warning: "#B45309"
-  warning-soft: "#FEF5E7"
-  negative: "#C81E1E"
-  negative-soft: "#FDECEC"
-  neutral: "#F6F8FB"
-  on-surface: "#102033"
-  error: "#C81E1E"
+  surface-subtle: "#EDF0F4"
+  border: "#DDE2E9"
+  border-strong: "#B8C2D0"
+  ink: "#111827"
+  ink-muted: "#4B5563"
+  ink-subtle: "#6B7280"
+  primary: "#0F52BA"
+  primary-hover: "#0B4094"
+  primary-soft: "#EBF2FC"
+  positive: "#136F42"
+  positive-soft: "#EAF6EF"
+  warning: "#9A5B06"
+  warning-soft: "#FDF4E6"
+  negative: "#B91C1C"
+  negative-soft: "#FCECEC"
+  gas: "#B45309"
+  gas-soft: "#FEF4E8"
+  water: "#0D6E6E"
+  water-soft: "#E8F5F5"
+  whatsapp: "#128C7E"
+  whatsapp-hover: "#0E7065"
+  neutral: "#F5F6F8"
+  on-surface: "#111827"
+  error: "#B91C1C"
 typography:
   headline-display:
     fontFamily: Plus Jakarta Sans
@@ -35,12 +38,12 @@ typography:
     letterSpacing: -0.02em
   headline-lg:
     fontFamily: Plus Jakarta Sans
-    fontSize: 21px
+    fontSize: 20px
     fontWeight: 700
     lineHeight: 1.3
   headline-md:
     fontFamily: Plus Jakarta Sans
-    fontSize: 17px
+    fontSize: 16px
     fontWeight: 600
     lineHeight: 1.35
   body-lg:
@@ -60,15 +63,10 @@ typography:
     lineHeight: 1.5
   metric-hero:
     fontFamily: Plus Jakarta Sans
-    fontSize: 34px
+    fontSize: 36px
     fontWeight: 700
     lineHeight: 1.1
     letterSpacing: -0.02em
-  metric-md:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 22px
-    fontWeight: 700
-    lineHeight: 1.2
   metric-mono:
     fontFamily: IBM Plex Mono
     fontSize: 14px
@@ -76,12 +74,11 @@ typography:
     lineHeight: 1.35
 rounded:
   sm: 6px
-  md: 10px
-  lg: 14px
-  xl: 18px
+  md: 8px
+  lg: 12px
   full: 9999px
 spacing:
-  xs: 6px
+  xs: 4px
   sm: 12px
   md: 20px
   lg: 28px
@@ -96,47 +93,17 @@ components:
     textColor: "#FFFFFF"
     rounded: "{rounded.md}"
     padding: 12px
-  pill-county:
-    backgroundColor: "{colors.primary-soft}"
-    textColor: "{colors.primary}"
-    rounded: "{rounded.full}"
-    padding: 8px
 ---
 
-# UtilitățiRO — Interfață pe Înțelesul Tuturor
+# UtilitățiRO — Principii de Design (v3.0, Anti-AI-Slop)
 
-## Overview
-UtilitățiRO este gândit în primul rând pentru oameni obișnuiți din România (inclusiv părinți și bunici care folosesc internetul doar pentru Facebook sau WhatsApp) și răspunde în 3 secunde la 4 întrebări simple:
-1. **E scump sau ieftin curentul azi și la ce oră e cel mai bine să pornesc electrocasnicele?**
-2. **La cine plătesc cea mai mică factură la curent și gaze în județul meu și cât economisesc pe an?**
-3. **Cât costă apa și canalizarea în județul meu?**
-4. **Cum primesc un anunț când scade prețul?**
+## 1. Disciplină vizuală (inspirat din sisteme editoriale de utilitate publică)
+- **O singură culoare principală de acțiune (`#0F52BA`)**: fără butoane multicolore concurente și fără carduri decorative cu iconițe în casete colorate.
+- **Zero gradiente, zero glow, zero animații inutile**: suprafețe curate `#FFFFFF` pe fond `#F5F6F8`, delimitate prin hairline borders `#DDE2E9` (1px), tranziții exclusiv de culoare `150ms` (`transition-colors duration-150`, niciodată `transition-all`).
+- **Tipografie & cifre tabelare**: `Plus Jakarta Sans` cu `text-wrap: balance` pe titluri, `text-wrap: pretty` pe paragrafe, `tabular-nums` pe toate prețurile și valorile numerice, `IBM Plex Mono` doar în modul tehnic / audit.
 
-Pentru utilizatorii tehnici (ingineri, analiști), un comutator discret **„Mod avansat”** dezvăluie datele complete de bursă (`lei/MWh`, `EUR`, rezoluție `15 min`, `ENTSO-E`, mixul detaliat `Transelectrica`, hash-uri `SHA-256`, `Redis`, `TimescaleDB` și `/health`).
-
-## Colors
-- **Fond calm de zi (`#F6F8FB`) și panouri albe aerisite (`#FFFFFF`):** Contrast ridicat (WCAG AAA pe textul principal `#102033`), ușor de citit chiar și pe ecrane de telefon în lumină puternică.
-- **Semafor intuitiv:** Verde (`#127A48`) pentru ore ieftine / cea mai mică factură / economii; Portocaliu (`#B45309`) pentru normal / atenționări; Roșu (`#C81E1E`) pentru ore de vârf / oferte scumpe.
-- **Identitate pe utilități:** Albastru cobalt (`#1459E6`) pentru curent electric, ambră caldă (`#C25E0A`) pentru gaze naturale, teal (`#0A7B75`) pentru apă și canalizare.
-
-## Typography
-- **Plus Jakarta Sans** la dimensiuni confortabile (`15px–16px` text curent, `28px–34px` sume importante în lei) cu diacritice românești impecabile.
-- Fără acronime tehnice (`PZU`, `PT15M`, `ROPEX_DAM`, `DEER`, `SHA-256`, `SSE`) în **Modul simplu**.
-- Cifre afișate întotdeauna cu `tabular-nums` și unități familiare (`lei/lună`, `lei/kWh`, `lei/m³`).
-
-## Layout
-- Container centrat confortabil (`max-width: 1180px` în Mod simplu pentru scanare ușoară cu privirea; `1400px` în Mod avansat).
-- **Selector global de județ** vizibil mereu în antet: utilizatorul alege o singură dată județul său (ex. *Brașov*) și aplicația configurează automat operatorul de distribuție la curent/gaze și operatorul regional de apă.
-- Navigație clară cu doar **4 butoane mari** în Modul simplu (`Acasă`, `Curent & Gaze`, `Apă`, `Alerte`), cu înălțime generoasă de apăsare (`>= 44px`).
-
-## Elevation & Depth
-- Carduri curate cu bordură clară (`1px solid #DCE4EE`) și umbră extrem de discretă (`0 1px 3px rgba(16,32,51,0.04)`), fără efecte agresive sau culori țipătoare.
-
-## Shapes
-- Colțuri prietenoase (`12px–14px` pe carduri, `10px` pe butoane și input-uri, `9999px` pe badge-uri de status).
-
-## Do's and Don'ts
-- **Do:** Folosește propoziții scurte, calde și concrete în limba română („Apartament 2 camere”, „Economisești 1.500 lei pe an”, „Cea mai ieftină oră azi: 03:00”).
-- **Do:** Afișează prețurile cu TVA inclus implicit în Modul simplu, ca pe factura reală.
-- **Don't:** Nu cere utilizatorului să știe câți kWh consumă sau ce operator de distribuție are — oferă preseturi intuitive (Garsonieră / 2 camere / 3 camere / Casă) și derivă rețeaua automat din județ.
-- **Don't:** Nu înghesui tabele cu 7 coloane tehnice în modul implicit; folosește carduri ușor de citit atât pe calculator, cât și pe telefon.
+## 2. Accesibilitate & Ergonomie (desktop + mobil)
+- Navigație clară în 5 secțiuni pe înțelesul tuturor: **Azi**, **Verifică factura**, **Costul casei**, **Apă**, **Alerte** (+ **Date tehnice** în Mod Avansat).
+- Ținte de atingere confortabile (`min-h-10` / `min-h-11`), `touch-action: manipulation`, `min-h-dvh`, suport `safe-area-inset` pentru telefoane.
+- Link de accesibilitate „Sari direct la conținut”, etichete `<label htmlFor>` explicite pe toate câmpurile, `aria-hidden="true"` pe iconițele decorative și dialog `role="alertdialog"` cu confirmare explicită înainte de ștergerea unei alerte.
+- Partajare rapidă pe **WhatsApp** (`https://wa.me/?text=...`) cu link direct către județul și secțiunea utilizatorului (`?judet=...&tab=...`).

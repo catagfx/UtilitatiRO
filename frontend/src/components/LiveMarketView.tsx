@@ -2,24 +2,20 @@ import * as echarts from 'echarts';
 import {
   ArrowDownRight,
   ArrowUpRight,
-  ChevronRight,
-  Clock,
-  Droplets,
   ExternalLink,
-  Flame,
-  Lightbulb,
   RefreshCw,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   Currency,
+  GasWholesaleResponse,
   OffersResponse,
   PzuResponse,
   SenResponse,
   TabId,
   WaterResponse,
 } from '../types/api';
+import { cn } from '../utils/cn';
 import { getCountyLabel, getZoneForCounty } from '../utils/counties';
 import {
   convertCurrency,
@@ -29,9 +25,12 @@ import {
   fmtSignedPct,
   shortHash,
 } from '../utils/format';
+import { getPublicShareLink } from '../utils/share';
+import { WhatsAppButton } from './WhatsAppButton';
 
 interface LiveMarketViewProps {
   pzu: PzuResponse | null;
+  gasWholesale: GasWholesaleResponse | null;
   sen: SenResponse | null;
   water: WaterResponse | null;
   selectedCounty: string;
@@ -52,18 +51,19 @@ const GENERATION_META: Array<{
   simpleLabel: string;
   color: string;
 }> = [
-  { key: 'gas_mw', label: 'Hidrocarburi / Gaz', simpleLabel: 'Gaze naturale', color: '#D97706' },
-  { key: 'nuclear_mw', label: 'Nuclear (Cernavodă)', simpleLabel: 'Centrala nucleară', color: '#6D28D9' },
-  { key: 'hydro_mw', label: 'Hidro', simpleLabel: 'Apă (hidrocentrale)', color: '#0284C7' },
-  { key: 'wind_mw', label: 'Eolian', simpleLabel: 'Vânt (eoliene)', color: '#0A7B75' },
+  { key: 'gas_mw', label: 'Hidrocarburi / Gaz', simpleLabel: 'Gaze naturale', color: '#B45309' },
+  { key: 'nuclear_mw', label: 'Nuclear (Cernavodă)', simpleLabel: 'Centrala nucleară', color: '#5B21B6' },
+  { key: 'hydro_mw', label: 'Hidro', simpleLabel: 'Hidrocentrale', color: '#0369A1' },
+  { key: 'wind_mw', label: 'Eolian', simpleLabel: 'Eoliene (vânt)', color: '#0D6E6E' },
   { key: 'coal_mw', label: 'Cărbune', simpleLabel: 'Cărbune', color: '#475569' },
-  { key: 'solar_mw', label: 'Fotovoltaic', simpleLabel: 'Soare (panouri solare)', color: '#CA8A04' },
-  { key: 'biomass_mw', label: 'Biomasă', simpleLabel: 'Biomasă', color: '#15803D' },
-  { key: 'storage_mw', label: 'Stocare / Baterii', simpleLabel: 'Baterii de stocare', color: '#1459E6' },
+  { key: 'solar_mw', label: 'Fotovoltaic', simpleLabel: 'Panouri solare', color: '#A16207' },
+  { key: 'biomass_mw', label: 'Biomasă', simpleLabel: 'Biomasă', color: '#136F42' },
+  { key: 'storage_mw', label: 'Stocare / Baterii', simpleLabel: 'Stocare baterii', color: '#0F52BA' },
 ];
 
 export function LiveMarketView({
   pzu,
+  gasWholesale,
   sen,
   water,
   selectedCounty,
@@ -78,19 +78,21 @@ export function LiveMarketView({
   onNavigate,
 }: LiveMarketViewProps) {
   const [showYesterday, setShowYesterday] = useState(true);
+  const [marketChartTab, setMarketChartTab] = useState<'electricity' | 'gas'>('electricity');
   const [countyElec, setCountyElec] = useState<OffersResponse | null>(null);
   const [countyGas, setCountyGas] = useState<OffersResponse | null>(null);
 
   const simpleChartRef = useRef<HTMLDivElement | null>(null);
   const simpleInstanceRef = useRef<echarts.ECharts | null>(null);
+  const gasChartRef = useRef<HTMLDivElement | null>(null);
+  const gasInstanceRef = useRef<echarts.ECharts | null>(null);
   const expertChartRef = useRef<HTMLDivElement | null>(null);
   const expertInstanceRef = useRef<echarts.ECharts | null>(null);
 
-  const fx = pzu?.fx_eur_ron || 5.3487;
+  const fx = pzu?.fx_eur_ron || gasWholesale?.fx_eur_ron || 5.3487;
   const countyLabel = getCountyLabel(selectedCounty);
   const zoneId = getZoneForCounty(selectedCounty);
 
-  // Încărcăm rapid cea mai ieftină ofertă de curent și gaze pentru județul utilizatorului (apartament 2 camere: 220 kWh curent, 1200 kWh gaze iarna)
   useEffect(() => {
     let cancelled = false;
     Promise.all([
@@ -113,7 +115,6 @@ export function LiveMarketView({
 
   const hourlyBars = useMemo(() => {
     if (!pzu || pzu.intervals.length === 0) return [];
-    // Grupăm întotdeauna pe 24 de ore clare (00:00 .. 23:00) pentru graficul prietenos
     const byHour = new Map<number, number[]>();
     for (const row of pzu.intervals) {
       const h = Number(row.ts.slice(11, 13));
@@ -131,13 +132,12 @@ export function LiveMarketView({
     });
   }, [pzu]);
 
-  // Graficul simplu (bare colorate semafor pe 24 de ore în lei/kWh)
+  // 1. Grafic simplu electricitate (24h, culori plate, fără gradiente)
   useEffect(() => {
-    if (expertMode || !simpleChartRef.current) return;
-    if (!simpleInstanceRef.current) {
-      simpleInstanceRef.current = echarts.init(simpleChartRef.current);
-    }
-    const chart = simpleInstanceRef.current;
+    if (expertMode || marketChartTab !== 'electricity' || !simpleChartRef.current) return;
+    const el = simpleChartRef.current;
+    const chart = echarts.getInstanceByDom(el) ?? echarts.init(el);
+    simpleInstanceRef.current = chart;
     if (hourlyBars.length === 0) return;
 
     const nowHour = pzu?.bucharest_time ? Number(pzu.bucharest_time.slice(0, 2)) : -1;
@@ -145,61 +145,56 @@ export function LiveMarketView({
 
     chart.setOption(
       {
-        animationDuration: 280,
-        grid: { top: 36, right: 20, bottom: 34, left: 54 },
+        animation: false,
+        grid: { top: 38, right: 16, bottom: 32, left: 52 },
         tooltip: {
           trigger: 'axis',
           axisPointer: { type: 'shadow' },
           backgroundColor: '#FFFFFF',
-          borderColor: '#B8C5D6',
+          borderColor: '#B8C2D0',
           borderWidth: 1,
-          textStyle: { color: '#102033', fontFamily: 'Plus Jakarta Sans', fontSize: 14 },
+          textStyle: { color: '#111827', fontFamily: 'Plus Jakarta Sans', fontSize: 13 },
           formatter: (params: Array<{ name: string; value: number }>) => {
             const p = params[0];
             if (!p) return '';
             const bar = hourlyBars.find((b) => b.label === p.name);
             const tag =
               bar?.level === 'cheap'
-                ? '<span style="color:#127A48;font-weight:700">Oră ieftină</span>'
+                ? '<span style="color:#136F42;font-weight:700">Oră ieftină</span>'
                 : bar?.level === 'peak'
-                  ? '<span style="color:#C81E1E;font-weight:700">Oră de vârf (scump)</span>'
-                  : '<span style="color:#B45309;font-weight:700">Preț obișnuit</span>';
-            return `<div style="font-weight:700;margin-bottom:4px">Ora ${p.name}</div><div>Preț bursă: <strong>${fmtNum(
+                  ? '<span style="color:#B91C1C;font-weight:700">Oră de vârf</span>'
+                  : '<span style="color:#9A5B06;font-weight:700">Preț obișnuit</span>';
+            return `<div style="font-weight:700;margin-bottom:3px">Ora ${p.name}</div><div>Preț bursă: <strong>${fmtNum(
               p.value,
               2,
-            )} lei/kWh</strong></div><div style="margin-top:3px">${tag}</div>`;
+            )} lei/kWh</strong></div><div style="margin-top:2px">${tag}</div>`;
           },
         },
         xAxis: {
           type: 'category',
           data: hourlyBars.map((b) => b.label),
-          axisLine: { lineStyle: { color: '#DCE4EE' } },
-          axisLabel: { color: '#44576D', fontSize: 12, interval: 2 },
+          axisLine: { lineStyle: { color: '#DDE2E9' } },
+          axisLabel: { color: '#4B5563', fontSize: 12, interval: 2 },
         },
         yAxis: {
           type: 'value',
           name: 'lei/kWh',
           nameGap: 12,
-          nameTextStyle: { color: '#66798F', fontSize: 12 },
-          splitLine: { lineStyle: { color: '#EEF2F7' } },
-          axisLabel: { color: '#44576D', fontSize: 12 },
+          nameTextStyle: { color: '#6B7280', fontSize: 11 },
+          splitLine: { lineStyle: { color: '#EDF0F4' } },
+          axisLabel: { color: '#4B5563', fontSize: 12 },
         },
         series: [
           {
             type: 'bar',
-            barMaxWidth: 26,
+            barMaxWidth: 24,
             data: hourlyBars.map((b) => ({
               value: b.priceKwh,
               itemStyle: {
-                borderRadius: [6, 6, 0, 0],
-                color:
-                  b.level === 'cheap'
-                    ? '#16A34A'
-                    : b.level === 'peak'
-                      ? '#DC2626'
-                      : '#F59E0B',
-                opacity: b.hour === nowHour ? 1 : 0.85,
-                borderColor: b.hour === nowHour ? '#102033' : 'transparent',
+                borderRadius: [4, 4, 0, 0],
+                color: b.level === 'cheap' ? '#15803D' : b.level === 'peak' ? '#B91C1C' : '#D97706',
+                opacity: b.hour === nowHour ? 1 : 0.82,
+                borderColor: b.hour === nowHour ? '#111827' : 'transparent',
                 borderWidth: b.hour === nowHour ? 2 : 0,
               },
             })),
@@ -210,15 +205,14 @@ export function LiveMarketView({
                   data: [
                     {
                       xAxis: nowLabel,
-                      lineStyle: { color: '#102033', width: 2, type: 'dashed' },
+                      lineStyle: { color: '#111827', width: 1.5, type: 'dashed' },
                       label: {
                         formatter: `Acum (${pzu?.bucharest_time})`,
-                        color: '#102033',
+                        color: '#111827',
                         fontWeight: 700,
-                        fontSize: 12,
+                        fontSize: 11,
                         backgroundColor: '#FFFFFF',
                         padding: [2, 6],
-                        borderRadius: 4,
                       },
                     },
                   ],
@@ -232,26 +226,120 @@ export function LiveMarketView({
 
     const onResize = () => chart.resize();
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [expertMode, hourlyBars, pzu]);
+    return () => {
+      window.removeEventListener('resize', onResize);
+    };
+  }, [expertMode, marketChartTab, hourlyBars, pzu]);
 
-  // Graficul avansat (OPCOM PT15M / Orar + volum MW + comparație ieri)
+  // 2. Grafic Gaze Angro (BRM România Spot + TTF Europa vs Plafon OUG 12/2026)
+  useEffect(() => {
+    if ((!expertMode && marketChartTab !== 'gas') || !gasChartRef.current) return;
+    const el = gasChartRef.current;
+    const chart = echarts.getInstanceByDom(el) ?? echarts.init(el);
+    gasInstanceRef.current = chart;
+
+    const brm = gasWholesale?.history_brm ?? [];
+    const ttf = gasWholesale?.history_ttf ?? [];
+    if (brm.length === 0 && ttf.length === 0) return;
+
+    const allDates = Array.from(new Set([...brm.map((x) => x.delivery_date), ...ttf.map((x) => x.delivery_date)])).sort();
+    const brmMap = new Map(brm.map((x) => [x.delivery_date, x]));
+    const ttfMap = new Map(ttf.map((x) => [x.delivery_date, x]));
+
+    const unit = expertMode ? (currency === 'EUR' ? 'EUR/MWh' : 'lei/MWh') : 'lei/kWh';
+    const conv = (ronMwh: number | undefined | null) => {
+      if (ronMwh == null) return null;
+      if (!expertMode) return Number((ronMwh / 1000).toFixed(3));
+      return Number(convertCurrency(ronMwh, currency, fx).toFixed(2));
+    };
+
+    const capVal = !expertMode
+      ? 0.31
+      : Number(convertCurrency(310, currency, fx).toFixed(2));
+
+    chart.setOption(
+      {
+        animation: false,
+        grid: { top: 48, right: 20, bottom: 32, left: 60 },
+        tooltip: {
+          trigger: 'axis',
+          backgroundColor: '#FFFFFF',
+          borderColor: '#B8C2D0',
+          borderWidth: 1,
+          textStyle: { color: '#111827', fontSize: 13 },
+        },
+        legend: { top: 0, left: 0, textStyle: { color: '#4B5563', fontSize: 12 } },
+        xAxis: {
+          type: 'category',
+          data: allDates.map(fmtShortDateRo),
+          axisLine: { lineStyle: { color: '#DDE2E9' } },
+          axisLabel: { color: '#4B5563', fontSize: 11 },
+        },
+        yAxis: {
+          type: 'value',
+          name: unit,
+          nameGap: 14,
+          nameTextStyle: { color: '#6B7280', fontSize: 11 },
+          splitLine: { lineStyle: { color: '#EDF0F4' } },
+          axisLabel: { color: '#4B5563', fontSize: 11 },
+        },
+        series: [
+          {
+            name: 'Bursa Română (BRM Gaze Spot)',
+            type: 'line',
+            connectNulls: true,
+            symbolSize: 6,
+            data: allDates.map((d) => conv(brmMap.get(d)?.price_ron_mwh)),
+            lineStyle: { color: '#B45309', width: 2.5 },
+            itemStyle: { color: '#B45309' },
+            markLine: {
+              silent: true,
+              symbol: 'none',
+              data: [
+                {
+                  yAxis: capVal,
+                  lineStyle: { color: '#136F42', type: 'dashed', width: 1.5 },
+                  label: {
+                    formatter: `Plafon legal populație (${fmtNum(capVal, expertMode ? 0 : 2)} ${unit})`,
+                    position: 'insideEndTop',
+                    color: '#136F42',
+                    fontSize: 11,
+                    fontWeight: 600,
+                  },
+                },
+              ],
+            },
+          },
+          {
+            name: 'Reper european (TTF)',
+            type: 'line',
+            connectNulls: true,
+            symbolSize: 5,
+            data: allDates.map((d) => conv(ttfMap.get(d)?.price_ron_mwh)),
+            lineStyle: { color: '#4B5563', width: 1.8, type: 'dashed' },
+            itemStyle: { color: '#4B5563' },
+          },
+        ],
+      },
+      true,
+    );
+
+    const onResize = () => chart.resize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [expertMode, marketChartTab, gasWholesale, currency, fx]);
+
+  // 3. Grafic avansat OPCOM PZU (flat translucent fill, ZERO gradient)
   useEffect(() => {
     if (!expertMode || !expertChartRef.current) return;
-    if (!expertInstanceRef.current) {
-      expertInstanceRef.current = echarts.init(expertChartRef.current);
-    }
-    const chart = expertInstanceRef.current;
-    if (!pzu || pzu.intervals.length === 0) {
-      chart.clear();
-      return;
-    }
+    const el = expertChartRef.current;
+    const chart = echarts.getInstanceByDom(el) ?? echarts.init(el);
+    expertInstanceRef.current = chart;
+    if (!pzu || pzu.intervals.length === 0) return;
 
     const unitLabel = currency === 'EUR' ? 'EUR/MWh' : 'lei/MWh';
     const labels = pzu.intervals.map((row) => row.ts.slice(11, 16));
-    const prices = pzu.intervals.map((row) =>
-      Number(convertCurrency(row.price_ron_mwh, currency, fx).toFixed(2)),
-    );
+    const prices = pzu.intervals.map((row) => Number(convertCurrency(row.price_ron_mwh, currency, fx).toFixed(2)));
     const volumes = pzu.intervals.map((row) => row.volume_mw ?? 0);
     const prevMap = new Map(pzu.yesterday_intervals.map((r) => [r.interval_index, r.price_ron_mwh]));
     const yesterdayPrices = pzu.intervals.map((row) => {
@@ -267,15 +355,15 @@ export function LiveMarketView({
     const markLineData: Array<Record<string, unknown>> = [
       {
         yAxis: avgVal,
-        lineStyle: { color: '#44576D', type: 'dashed', width: 1.2 },
-        label: { formatter: `Medie zi: ${fmtNum(avgVal, 2)}`, position: 'insideEndTop', color: '#44576D', fontSize: 11 },
+        lineStyle: { color: '#4B5563', type: 'dashed', width: 1.2 },
+        label: { formatter: `Medie zi: ${fmtNum(avgVal, 2)}`, position: 'insideEndTop', color: '#4B5563', fontSize: 11 },
       },
     ];
     if (currentLabel) {
       markLineData.push({
         xAxis: currentLabel,
-        lineStyle: { color: '#C81E1E', type: 'solid', width: 1.5 },
-        label: { formatter: `Acum (${pzu.bucharest_time})`, position: 'insideEndTop', color: '#C81E1E', fontSize: 11, fontWeight: 600 },
+        lineStyle: { color: '#B91C1C', type: 'solid', width: 1.5 },
+        label: { formatter: `Acum (${pzu.bucharest_time})`, position: 'insideEndTop', color: '#B91C1C', fontSize: 11, fontWeight: 600 },
       });
     }
 
@@ -286,7 +374,7 @@ export function LiveMarketView({
         yAxisIndex: 1,
         data: volumes,
         barMaxWidth: resolution === '15m' ? 5 : 16,
-        itemStyle: { color: 'rgba(148, 163, 184, 0.28)' },
+        itemStyle: { color: 'rgba(148, 163, 184, 0.25)' },
         z: 1,
       },
       {
@@ -294,17 +382,11 @@ export function LiveMarketView({
         type: 'line',
         yAxisIndex: 0,
         step: resolution === '15m' ? 'end' : undefined,
-        smooth: resolution === '60m' ? 0.15 : false,
         showSymbol: resolution === '60m',
         data: prices,
-        lineStyle: { color: '#1459E6', width: 2.2 },
-        itemStyle: { color: '#1459E6' },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(20, 89, 230, 0.16)' },
-            { offset: 1, color: 'rgba(20, 89, 230, 0.01)' },
-          ]),
-        },
+        lineStyle: { color: '#0F52BA', width: 2.2 },
+        itemStyle: { color: '#0F52BA' },
+        areaStyle: { color: 'rgba(15, 82, 186, 0.08)' },
         markLine: { silent: true, symbol: 'none', data: markLineData as never },
         z: 3,
       },
@@ -317,28 +399,28 @@ export function LiveMarketView({
         yAxisIndex: 0,
         showSymbol: false,
         data: yesterdayPrices,
-        lineStyle: { color: '#94A3B8', width: 1.5, type: 'dashed' },
-        itemStyle: { color: '#94A3B8' },
+        lineStyle: { color: '#9CA3AF', width: 1.5, type: 'dashed' },
+        itemStyle: { color: '#9CA3AF' },
         z: 2,
       });
     }
 
     chart.setOption(
       {
-        animationDuration: 280,
+        animation: false,
         grid: { top: 52, right: 58, bottom: 32, left: 66 },
-        tooltip: { trigger: 'axis', backgroundColor: '#FFFFFF', borderColor: '#B8C5D6', borderWidth: 1, textStyle: { color: '#102033', fontSize: 12 } },
-        legend: { top: 0, left: 0, textStyle: { color: '#44576D', fontSize: 12 } },
+        tooltip: { trigger: 'axis', backgroundColor: '#FFFFFF', borderColor: '#B8C2D0', borderWidth: 1, textStyle: { color: '#111827', fontSize: 12 } },
+        legend: { top: 0, left: 0, textStyle: { color: '#4B5563', fontSize: 12 } },
         xAxis: {
           type: 'category',
           data: labels,
           boundaryGap: false,
-          axisLine: { lineStyle: { color: '#DCE4EE' } },
-          axisLabel: { color: '#44576D', fontFamily: 'IBM Plex Mono', fontSize: 11, interval: resolution === '15m' ? 7 : 1 },
+          axisLine: { lineStyle: { color: '#DDE2E9' } },
+          axisLabel: { color: '#4B5563', fontFamily: 'IBM Plex Mono', fontSize: 11, interval: resolution === '15m' ? 7 : 1 },
         },
         yAxis: [
-          { type: 'value', name: unitLabel, nameGap: 14, nameTextStyle: { color: '#66798F', fontSize: 11 }, splitLine: { lineStyle: { color: '#EEF2F7' } }, axisLabel: { color: '#44576D', fontFamily: 'IBM Plex Mono', fontSize: 11 } },
-          { type: 'value', name: 'MW', nameGap: 14, nameTextStyle: { color: '#66798F', fontSize: 11 }, splitLine: { show: false }, axisLabel: { color: '#66798F', fontFamily: 'IBM Plex Mono', fontSize: 11 } },
+          { type: 'value', name: unitLabel, nameGap: 14, nameTextStyle: { color: '#6B7280', fontSize: 11 }, splitLine: { lineStyle: { color: '#EDF0F4' } }, axisLabel: { color: '#4B5563', fontFamily: 'IBM Plex Mono', fontSize: 11 } },
+          { type: 'value', name: 'MW', nameGap: 14, nameTextStyle: { color: '#6B7280', fontSize: 11 }, splitLine: { show: false }, axisLabel: { color: '#6B7280', fontFamily: 'IBM Plex Mono', fontSize: 11 } },
         ],
         series,
       },
@@ -354,10 +436,12 @@ export function LiveMarketView({
     return () => {
       simpleInstanceRef.current?.dispose();
       simpleInstanceRef.current = null;
+      gasInstanceRef.current?.dispose();
+      gasInstanceRef.current = null;
       expertInstanceRef.current?.dispose();
       expertInstanceRef.current = null;
     };
-  }, [expertMode]);
+  }, []);
 
   const generationMix = useMemo(() => {
     const latest = sen?.latest;
@@ -384,283 +468,345 @@ export function LiveMarketView({
   const countyWater = water?.by_county[selectedCounty] ?? null;
   const cheapestElec = countyElec?.offers[0] ?? null;
   const cheapestGas = countyGas?.offers[0] ?? null;
+  const latestBrm = gasWholesale?.latest_brm_da ?? null;
+
+  const whatsAppSummary = [
+    `Prețuri utilități azi (${countyLabel}):`,
+    cheapestElec ? `• Curent electric (cel mai mic): ${fmtNum(cheapestElec.estimate.effective_price_per_kwh, 2)} lei/kWh (~${fmtNum(cheapestElec.estimate.estimated_monthly_bill_ron, 0)} lei/lună la 2 camere)` : null,
+    cheapestGas ? `• Gaze naturale (protejat prin lege): ${fmtNum(cheapestGas.estimate.effective_price_per_kwh, 2)} lei/kWh` : null,
+    countyWater ? `• Apă + canal (${countyWater.name}): ${fmtNum(countyWater.total_with_vat, 2)} lei/m³` : null,
+    pzu ? `• Bursă curent acum: ${fmtNum(pzu.summary.current_ron_kwh, 2)} lei/kWh (cel mai ieftin azi la ${pzu.summary.min_interval?.ts.slice(11, 16) ?? '—'})` : null,
+    getPublicShareLink(selectedCounty, 'live'),
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   // ===========================================================================
-  // MOD SIMPLU (IMPLICIT — PE ÎNȚELESUL TUTUROR, ZERO JARGON)
+  // MOD SIMPLU — EDITORIAL, CALM, O SINGURĂ ACȚIUNE PRINCIPALĂ, ZERO SLOP
   // ===========================================================================
   if (!expertMode) {
-    const statusBadge = isCheapNow
-      ? { bg: 'bg-positive-soft text-positive border-positive/25', dot: 'bg-positive', title: 'Acum curentul este ieftin', desc: `Este cu ${fmtNum(Math.abs(deltaAvg), 0)}% sub media de azi. Moment bun pentru electrocasnice.` }
+    const verdict = isCheapNow
+      ? { pill: 'bg-positive-soft text-positive', dot: 'bg-positive', title: 'Acum curentul este ieftin', note: `Cu ${fmtNum(Math.abs(deltaAvg), 0)}% sub media de azi.` }
       : isExpensiveNow
-        ? { bg: 'bg-negative-soft text-negative border-negative/25', dot: 'bg-negative', title: 'Acum este oră de vârf (scump)', desc: `Prețul pe bursă este cu ${fmtNum(deltaAvg, 0)}% peste media zilei. Dacă poți, amână consumul mare.` }
-        : { bg: 'bg-warning-soft text-warning border-warning/25', dot: 'bg-warning', title: 'Preț obișnuit la această oră', desc: `Prețul de acum este aproape de media zilei (${fmtNum((pzu?.summary.base_ron_mwh ?? 0) / 1000, 2)} lei/kWh pe bursă).` };
+        ? { pill: 'bg-negative-soft text-negative', dot: 'bg-negative', title: 'Acum este oră de vârf', note: `Cu ${fmtNum(deltaAvg, 0)}% peste media de azi. Dacă poți, amână consumul mare.` }
+        : { pill: 'bg-warning-soft text-warning', dot: 'bg-warning', title: 'Preț obișnuit la această oră', note: `Aproape de media zilei (${fmtNum((pzu?.summary.base_ron_mwh ?? 0) / 1000, 2)} lei/kWh pe bursă).` };
 
     return (
-      <div className="space-y-6">
-        {/* 1. Verdictul clar al zilei */}
-        <section className="bg-surface border border-border rounded-2xl p-6 sm:p-7 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-3 max-w-2xl">
-              <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-sm font-bold ${statusBadge.bg}`}>
-                <span className={`w-2.5 h-2.5 rounded-full ${statusBadge.dot}`} />
-                <span>{statusBadge.title}</span>
+      <div key="simple-mode-root" className="space-y-6">
+        {/* 1. Hero Editorial Section — 1 single primary CTA (Hick's Law) */}
+        <section className="bg-surface border border-border rounded-xl p-6 sm:p-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <div className={cn('inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold', verdict.pill)}>
+                <span className={cn('size-2 rounded-full', verdict.dot)} aria-hidden="true" />
+                <span>{verdict.title}</span>
               </div>
 
-              <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight leading-snug">
-                Prețul curentului azi în România — actualizat la ora {pzu?.bucharest_time || '—'}
+              <h1 className="text-2xl sm:text-3xl font-bold text-ink leading-tight">
+                Prețurile utilităților în {countyLabel}, actualizate azi la {pzu?.bucharest_time || '…'}
               </h1>
 
-              <p className="text-[15px] sm:text-base text-ink-muted leading-relaxed">
-                {statusBadge.desc}
+              <p className="text-base text-ink-muted leading-relaxed">
+                {verdict.note} Vezi în 10 secunde dacă plătești prea mult la factură sau cât costă lunar casa ta.
               </p>
+
+              <div className="pt-1 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('offers', 'electricitate')}
+                  className="inline-flex items-center justify-center min-h-11 px-5 py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary-hover transition-colors duration-150 cursor-pointer"
+                >
+                  Verifică dacă plătești prea mult
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('house')}
+                  className="inline-flex items-center justify-center min-h-11 px-4 py-2.5 rounded-lg bg-surface border border-border text-ink text-sm font-semibold hover:bg-surface-subtle transition-colors duration-150 cursor-pointer"
+                >
+                  Calculează costul casei
+                </button>
+                <WhatsAppButton message={whatsAppSummary} label="Trimite pe WhatsApp" />
+              </div>
             </div>
 
-            {/* Big clear number in lei/kWh */}
-            <div className="bg-canvas border border-border rounded-2xl p-5 sm:min-w-[270px] shrink-0">
-              <div className="text-sm text-ink-muted font-medium">Preț curent pe bursă acum</div>
-              <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="text-4xl font-bold tabular-nums text-ink">
-                  {pzu ? fmtNum(pzu.summary.current_ron_kwh, 2) : '—'}
-                </span>
-                <span className="text-base font-semibold text-ink-muted">lei / kWh</span>
-              </div>
-              <div className="mt-3 pt-3 border-t border-border space-y-1.5 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-positive font-semibold">Cel mai ieftin azi:</span>
-                  <span className="tabular-nums font-bold text-ink">
-                    {pzu?.summary.min_interval
-                      ? `${fmtNum(pzu.summary.min_interval.price_ron_mwh / 1000, 2)} lei (${pzu.summary.min_interval.ts.slice(11, 16)})`
-                      : '—'}
-                  </span>
+            {/* Clean Numeric Readout Column */}
+            <div className="lg:col-span-5 bg-canvas border border-border rounded-xl p-5 space-y-4">
+              {!pzu ? (
+                <div className="space-y-3 animate-pulse">
+                  <div className="h-4 w-40 bg-surface-subtle rounded" />
+                  <div className="h-10 w-36 bg-surface-subtle rounded" />
+                  <div className="h-12 w-full bg-surface-subtle rounded" />
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-negative font-semibold">Cel mai scump azi:</span>
-                  <span className="tabular-nums font-bold text-ink">
-                    {pzu?.summary.max_interval
-                      ? `${fmtNum(pzu.summary.max_interval.price_ron_mwh / 1000, 2)} lei (${pzu.summary.max_interval.ts.slice(11, 16)})`
-                      : '—'}
-                  </span>
-                </div>
-              </div>
+              ) : (
+                <>
+                  <div>
+                    <div className="text-sm text-ink-muted">Curent pe bursă acum</div>
+                    <div className="mt-1 flex items-baseline gap-2">
+                      <span className="text-3xl sm:text-4xl font-bold tabular-nums text-ink">
+                        {fmtNum(pzu.summary.current_ron_kwh, 2)}
+                      </span>
+                      <span className="text-sm font-semibold text-ink-muted">lei / kWh</span>
+                    </div>
+                  </div>
+
+                  <dl className="pt-3 border-t border-border space-y-2 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-ink-muted">Cel mai ieftin azi</dt>
+                      <dd className="font-semibold tabular-nums text-positive">
+                        {pzu.summary.min_interval
+                          ? `${fmtNum(pzu.summary.min_interval.price_ron_mwh / 1000, 2)} lei (${pzu.summary.min_interval.ts.slice(11, 16)})`
+                          : '—'}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-ink-muted">Cel mai scump azi</dt>
+                      <dd className="font-semibold tabular-nums text-negative">
+                        {pzu.summary.max_interval
+                          ? `${fmtNum(pzu.summary.max_interval.price_ron_mwh / 1000, 2)} lei (${pzu.summary.max_interval.ts.slice(11, 16)})`
+                          : '—'}
+                      </dd>
+                    </div>
+                    {latestBrm && (
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/70">
+                        <dt className="text-ink-muted">Gaze pe bursă (BRM)</dt>
+                        <dd className="font-semibold tabular-nums text-ink whitespace-nowrap shrink-0">
+                          {fmtNum(latestBrm.price_ron_kwh, 2)} lei/kWh
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </>
+              )}
             </div>
           </div>
         </section>
 
-        {/* 2. 3 Carduri simple pentru județul tău */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xl font-bold text-ink">
-              Pe scurt, pentru județul {countyLabel}
+        {/* 2. Unified 3-Column Utility Ledger for User's County (NO competing rainbow buttons!) */}
+        <section aria-labelledby="county-summary-heading" className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="county-summary-heading" className="text-lg font-bold text-ink">
+              Tarife de referință în județul {countyLabel}
             </h2>
-            <span className="text-sm text-ink-muted hidden sm:inline">
-              Toate prețurile includ TVA, exact ca pe factură
-            </span>
+            <span className="text-xs text-ink-subtle">Prețuri finale cu TVA inclus</span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Electricitate */}
-            <div className="bg-surface border border-border rounded-2xl p-6 flex flex-col justify-between gap-4 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
-                    <Zap className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-base text-ink">Curent electric</div>
-                    <div className="text-xs text-ink-muted">Cea mai mică ofertă acum</div>
-                  </div>
+          <div className="bg-surface border border-border rounded-xl grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border">
+            <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div>
+                <div className="text-sm font-semibold text-ink-muted">Curent electric (cel mai mic)</div>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-3xl font-bold tabular-nums text-ink">
+                    {cheapestElec ? fmtNum(cheapestElec.estimate.effective_price_per_kwh, 2) : '—'}
+                  </span>
+                  <span className="text-sm text-ink-muted">lei/kWh</span>
                 </div>
-
-                <div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-3xl font-bold tabular-nums text-ink">
-                      {cheapestElec ? fmtNum(cheapestElec.estimate.effective_price_per_kwh, 2) : '—'}
-                    </span>
-                    <span className="text-sm font-semibold text-ink-muted">lei / kWh</span>
-                  </div>
-                  <p className="text-sm text-ink-muted mt-1.5 leading-relaxed">
-                    <strong>{cheapestElec?.provider_name || 'Hidroelectrica'}</strong> — aprox.{' '}
-                    <strong className="text-ink tabular-nums">
-                      {cheapestElec ? `${fmtNum(cheapestElec.estimate.estimated_monthly_bill_ron, 0)} lei/lună` : '—'}
-                    </strong>{' '}
-                    pentru un apartament de 2 camere.
-                  </p>
-                </div>
+                <p className="mt-2 text-sm text-ink-muted">
+                  {cheapestElec ? (
+                    <>
+                      <strong className="text-ink">{cheapestElec.provider_name}</strong> · aprox.{' '}
+                      <strong className="text-ink tabular-nums">
+                        {fmtNum(cheapestElec.estimate.estimated_monthly_bill_ron, 0)} lei/lună
+                      </strong>{' '}
+                      la 2 camere.
+                    </>
+                  ) : (
+                    'Se încarcă ofertele…'
+                  )}
+                </p>
               </div>
-
               <button
                 type="button"
                 onClick={() => onNavigate('offers', 'electricitate')}
-                className="w-full py-3 px-4 rounded-xl bg-primary text-white font-semibold text-[15px] hover:bg-primary/90 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="self-start text-sm font-semibold text-primary hover:underline cursor-pointer"
               >
-                <span>Calculează factura ta</span>
-                <ChevronRight className="w-4 h-4" />
+                Compară ofertele de curent
               </button>
             </div>
 
-            {/* Gaze naturale */}
-            <div className="bg-surface border border-border rounded-2xl p-6 flex flex-col justify-between gap-4 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-gas-soft text-gas flex items-center justify-center">
-                    <Flame className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-base text-ink">Gaze naturale</div>
-                    <div className="text-xs text-positive font-semibold">Preț protejat prin lege</div>
-                  </div>
+            <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink-muted">Gaze naturale</span>
+                  <span className="text-xs font-semibold text-positive">Protejat prin lege</span>
                 </div>
-
-                <div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-3xl font-bold tabular-nums text-ink">
-                      {cheapestGas ? fmtNum(cheapestGas.estimate.effective_price_per_kwh, 2) : '—'}
-                    </span>
-                    <span className="text-sm font-semibold text-ink-muted">lei / kWh</span>
-                  </div>
-                  <p className="text-sm text-ink-muted mt-1.5 leading-relaxed">
-                    <strong>{cheapestGas?.provider_name || 'Nova / Engie'}</strong> — aprox.{' '}
-                    <strong className="text-ink tabular-nums">
-                      {cheapestGas ? `${fmtNum(cheapestGas.estimate.estimated_monthly_bill_ron, 0)} lei/lună` : '—'}
-                    </strong>{' '}
-                    într-o lună de iarnă (1.200 kWh).
-                  </p>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-3xl font-bold tabular-nums text-ink">
+                    {cheapestGas ? fmtNum(cheapestGas.estimate.effective_price_per_kwh, 2) : '—'}
+                  </span>
+                  <span className="text-sm text-ink-muted">lei/kWh</span>
                 </div>
+                <p className="mt-2 text-sm text-ink-muted">
+                  {cheapestGas ? (
+                    <>
+                      <strong className="text-ink">{cheapestGas.provider_name}</strong> · aprox.{' '}
+                      <strong className="text-ink tabular-nums">
+                        {fmtNum(cheapestGas.estimate.estimated_monthly_bill_ron, 0)} lei/lună
+                      </strong>{' '}
+                      într-o lună de iarnă.
+                    </>
+                  ) : (
+                    'Se încarcă ofertele…'
+                  )}
+                </p>
               </div>
-
               <button
                 type="button"
                 onClick={() => onNavigate('offers', 'gaze')}
-                className="w-full py-3 px-4 rounded-xl bg-gas text-white font-semibold text-[15px] hover:bg-gas/90 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="self-start text-sm font-semibold text-primary hover:underline cursor-pointer"
               >
-                <span>Compară ofertele la gaze</span>
-                <ChevronRight className="w-4 h-4" />
+                Compară ofertele la gaze
               </button>
             </div>
 
-            {/* Apă și canalizare */}
-            <div className="bg-surface border border-border rounded-2xl p-6 flex flex-col justify-between gap-4 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-water-soft text-water flex items-center justify-center">
-                    <Droplets className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-base text-ink">Apă și canalizare</div>
-                    <div className="text-xs text-ink-muted truncate max-w-[200px]">
-                      {countyWater?.name || `Județul ${countyLabel}`}
-                    </div>
-                  </div>
+            <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div>
+                <div className="text-sm font-semibold text-ink-muted truncate">
+                  Apă și canal · {countyWater?.name || countyLabel}
                 </div>
-
-                <div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-3xl font-bold tabular-nums text-ink">
-                      {countyWater ? fmtNum(countyWater.total_with_vat, 2) : '—'}
-                    </span>
-                    <span className="text-sm font-semibold text-ink-muted">lei / m³</span>
-                  </div>
-                  <p className="text-sm text-ink-muted mt-1.5 leading-relaxed">
-                    Apă + canalizare cu TVA inclus — aprox.{' '}
-                    <strong className="text-ink tabular-nums">
-                      {countyWater ? `${fmtNum(countyWater.total_with_vat * 8, 0)} lei/lună` : '—'}
-                    </strong>{' '}
-                    pentru 2 persoane (8 m³).
-                  </p>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-3xl font-bold tabular-nums text-ink">
+                    {countyWater ? fmtNum(countyWater.total_with_vat, 2) : '—'}
+                  </span>
+                  <span className="text-sm text-ink-muted">lei/m³</span>
                 </div>
+                <p className="mt-2 text-sm text-ink-muted">
+                  {countyWater ? (
+                    <>
+                      Apă {fmtNum(countyWater.water_with_vat, 2)} lei + canal {fmtNum(countyWater.sewerage_with_vat, 2)} lei · aprox.{' '}
+                      <strong className="text-ink tabular-nums">
+                        {fmtNum(countyWater.total_with_vat * 8, 0)} lei/lună
+                      </strong>{' '}
+                      (2 persoane).
+                    </>
+                  ) : (
+                    'Se încarcă tarifele…'
+                  )}
+                </p>
               </div>
-
               <button
                 type="button"
                 onClick={() => onNavigate('water')}
-                className="w-full py-3 px-4 rounded-xl bg-water text-white font-semibold text-[15px] hover:bg-water/90 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="self-start text-sm font-semibold text-primary hover:underline cursor-pointer"
               >
-                <span>Vezi prețul apei în țară</span>
-                <ChevronRight className="w-4 h-4" />
+                Vezi harta pe toate județele
               </button>
             </div>
           </div>
         </section>
 
-        {/* 3. Graficul simplu pe ore — semafor */}
-        <section className="bg-surface border border-border rounded-2xl p-6 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
-          <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
+        {/* 3. Live Wholesale Charts: Electricity (24h) + Gas (BRM & TTF) */}
+        <section className="bg-surface border border-border rounded-xl p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold text-ink flex items-center gap-2">
-                <Clock className="w-5 h-5 text-primary" />
-                La ce ore este mai ieftin curentul azi?
+              <h2 className="text-lg font-bold text-ink">
+                {marketChartTab === 'electricity'
+                  ? 'La ce ore este mai ieftin curentul azi?'
+                  : 'Cum evoluează prețul gazelor pe bursă (BRM și Europa)?'}
               </h2>
-              <p className="text-sm text-ink-muted mt-1">
-                Barele <strong className="text-positive">verzi</strong> arată orele cele mai ieftine pe bursă, iar cele{' '}
-                <strong className="text-negative">roșii</strong> arată orele scumpe de vârf.
+              <p className="text-sm text-ink-muted mt-0.5">
+                {marketChartTab === 'electricity'
+                  ? 'Verde arată orele ieftine, roșu arată orele de vârf (preț de bursă, fără taxe).'
+                  : 'Comparație între bursa din România (BRM), reperul european TTF și plafonul legal de 0,31 lei/kWh.'}
               </p>
             </div>
 
-            <div className="flex items-center gap-3 text-xs font-semibold">
-              <span className="inline-flex items-center gap-1.5 text-positive">
-                <span className="w-3 h-3 rounded-sm bg-[#16A34A]" /> Ieftin
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-warning">
-                <span className="w-3 h-3 rounded-sm bg-[#F59E0B]" /> Obișnuit
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-negative">
-                <span className="w-3 h-3 rounded-sm bg-[#DC2626]" /> Scump
-              </span>
+            <div className="inline-flex rounded-lg border border-border bg-canvas p-1 text-sm" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={marketChartTab === 'electricity'}
+                onClick={() => setMarketChartTab('electricity')}
+                className={cn(
+                  'px-3.5 py-1.5 rounded-md font-semibold transition-colors duration-150 cursor-pointer',
+                  marketChartTab === 'electricity' ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink',
+                )}
+              >
+                Curent (pe ore)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={marketChartTab === 'gas'}
+                onClick={() => setMarketChartTab('gas')}
+                className={cn(
+                  'px-3.5 py-1.5 rounded-md font-semibold transition-colors duration-150 cursor-pointer',
+                  marketChartTab === 'gas' ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink',
+                )}
+              >
+                Gaze angro (BRM)
+              </button>
             </div>
           </div>
 
-          <div ref={simpleChartRef} className="w-full h-[310px]" />
-
-          <div className="mt-3 p-3.5 rounded-xl bg-canvas border border-border/80 flex items-start gap-2.5 text-sm text-ink-muted">
-            <Lightbulb className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-            <span>
-              <strong className="text-ink">De reținut:</strong> Dacă ai contract cu preț fix la furnizor, plătești același tarif
-              la orice oră. Prețul de pe bursă contează direct dacă ai tarif dinamic sau dacă urmărești tendința pieței înainte
-              să alegi o ofertă nouă.
-            </span>
-          </div>
+          {marketChartTab === 'electricity' ? (
+            <div key="simple-elec-panel" ref={simpleChartRef} className="w-full h-[300px]" />
+          ) : (
+            <div key="simple-gas-panel" className="space-y-4">
+              {latestBrm && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                  <div className="p-3.5 rounded-lg bg-canvas border border-border">
+                    <div className="text-xs text-ink-muted">Bursa Română (BRM — {fmtShortDateRo(latestBrm.delivery_date)})</div>
+                    <div className="mt-1 text-xl font-bold tabular-nums text-ink">
+                      {fmtNum(latestBrm.price_ron_kwh, 3)} lei/kWh
+                    </div>
+                    <div className="text-xs text-ink-subtle tabular-nums">
+                      {fmtNum(latestBrm.price_ron_mwh, 2)} lei/MWh
+                      {latestBrm.delta_vs_prev_pct != null ? ` (${fmtSignedPct(latestBrm.delta_vs_prev_pct)} vs ziua ant.)` : ''}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-lg bg-canvas border border-border">
+                    <div className="text-xs text-ink-muted">Reper european TTF</div>
+                    <div className="mt-1 text-xl font-bold tabular-nums text-ink">
+                      {gasWholesale?.latest_ttf ? `${fmtNum(gasWholesale.latest_ttf.price_ron_kwh, 3)} lei/kWh` : '—'}
+                    </div>
+                    <div className="text-xs text-ink-subtle tabular-nums">
+                      {gasWholesale?.latest_ttf?.price_eur_mwh != null
+                        ? `${fmtNum(gasWholesale.latest_ttf.price_eur_mwh, 2)} EUR/MWh`
+                        : '—'}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-lg bg-positive-soft border border-positive/25">
+                    <div className="text-xs text-positive font-semibold">Plafon legal casnic (până la 31.03.2027)</div>
+                    <div className="mt-1 text-xl font-bold tabular-nums text-ink">0,310 lei/kWh</div>
+                    <div className="text-xs text-ink-muted">Cu distribuție și TVA 21% incluse</div>
+                  </div>
+                </div>
+              )}
+              <div ref={gasChartRef} className="w-full h-[290px]" />
+            </div>
+          )}
         </section>
 
-        {/* 4. De unde vine curentul României chiar acum — pe înțelesul tuturor */}
+        {/* 4. Plain-language Grid Production Summary */}
         {senLatest && (
-          <section className="bg-surface border border-border rounded-2xl p-6 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <section className="bg-surface border border-border rounded-xl p-5 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <div>
-                <h2 className="text-lg font-bold text-ink">De unde vine curentul României chiar acum</h2>
+                <h2 className="text-base font-bold text-ink">De unde vine curentul României acum</h2>
                 <p className="text-sm text-ink-muted mt-0.5">
                   {isExporting
-                    ? `România produce acum mai mult curent decât consumă — exportăm ${fmtInt(Math.abs(senLatest.balance_mw))} MW către vecini.`
-                    : `România consumă acum mai mult decât produce — importăm ${fmtInt(Math.abs(senLatest.balance_mw))} MW din țările vecine.`}
+                    ? `Producția (${fmtInt(senLatest.production_mw)} MW) depășește consumul (${fmtInt(senLatest.consumption_mw)} MW) — România exportă ${fmtInt(Math.abs(senLatest.balance_mw))} MW.`
+                    : `Consumul (${fmtInt(senLatest.consumption_mw)} MW) depășește producția (${fmtInt(senLatest.production_mw)} MW) — România importă ${fmtInt(Math.abs(senLatest.balance_mw))} MW.`}
                 </p>
               </div>
-              <span
-                className={`px-3.5 py-1.5 rounded-full text-sm font-bold ${
-                  isExporting ? 'bg-positive-soft text-positive' : 'bg-warning-soft text-warning'
-                }`}
-              >
-                {isExporting ? 'Producție suficientă (Export)' : 'Consum ridicat (Import)'}
+              <span className="text-xs text-ink-subtle font-mono tabular-nums">
+                Transelectrica · {senLatest.grid_timestamp.slice(11)}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {generationMix
                 .filter((g) => g.mw > 0)
                 .slice(0, 4)
                 .map((item) => (
-                  <div key={item.key} className="p-4 rounded-xl bg-canvas border border-border/80">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-                      <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                      <span>{item.simpleLabel}</span>
+                  <div key={item.key} className="p-3.5 rounded-lg bg-canvas border border-border">
+                    <div className="text-xs font-medium text-ink-muted">{item.simpleLabel}</div>
+                    <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                      <span className="text-xl font-bold tabular-nums text-ink">{fmtNum(item.pct, 0)}%</span>
+                      <span className="text-xs font-mono tabular-nums text-ink-subtle">{fmtInt(item.mw)} MW</span>
                     </div>
-                    <div className="mt-2 flex items-baseline justify-between">
-                      <span className="text-2xl font-bold tabular-nums text-ink">{fmtNum(item.pct, 0)}%</span>
-                      <span className="text-xs text-ink-subtle tabular-nums">{fmtInt(item.mw)} MW</span>
-                    </div>
-                    <div className="mt-2 h-2 bg-surface-subtle rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${Math.min(100, item.pct)}%`, backgroundColor: item.color }}
-                      />
+                    <div className="mt-2 h-1.5 bg-surface-subtle rounded-full overflow-hidden">
+                      <div className="h-full" style={{ width: `${Math.min(100, item.pct)}%`, backgroundColor: item.color }} />
                     </div>
                   </div>
                 ))}
@@ -672,14 +818,14 @@ export function LiveMarketView({
   }
 
   // ===========================================================================
-  // MOD AVANSAT (DISPECERAT COMPLET OPCOM PZU + ENTSO-E + TRANSELECTRICA SCADA)
+  // MOD AVANSAT — OPCOM PZU + ENTSO-E + BRM GAZE + TTF + TRANSELECTRICA SCADA
   // ===========================================================================
   const unitLabel = currency === 'EUR' ? 'EUR/MWh' : 'lei/MWh';
   const kwhUnitLabel = currency === 'EUR' ? 'EUR/kWh' : 'lei/kWh';
   const isCheaperNow = deltaAvg <= 0;
 
   return (
-    <div className="space-y-5">
+    <div key="expert-mode-root" className="space-y-5">
       <section className="bg-surface border border-border rounded-xl grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border">
         <div className="p-5">
           <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
@@ -687,18 +833,14 @@ export function LiveMarketView({
             <span className="font-mono text-[11px] text-ink-subtle">OPCOM PT15M</span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono tabular-nums text-[28px] font-semibold tracking-tight text-ink">
+            <span className="font-mono tabular-nums text-[26px] font-semibold text-ink">
               {pzu ? fmtNum(convertCurrency(pzu.summary.current_ron_mwh, currency, fx), 2) : '—'}
             </span>
             <span className="text-xs font-medium text-ink-muted">{unitLabel}</span>
           </div>
           <div className="mt-2 flex items-center flex-wrap gap-2">
-            <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono tabular-nums font-medium ${
-                isCheaperNow ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative'
-              }`}
-            >
-              {isCheaperNow ? <ArrowDownRight className="w-3.5 h-3.5" /> : <ArrowUpRight className="w-3.5 h-3.5" />}
+            <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono tabular-nums font-medium', isCheaperNow ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative')}>
+              {isCheaperNow ? <ArrowDownRight className="size-3.5" aria-hidden="true" /> : <ArrowUpRight className="size-3.5" aria-hidden="true" />}
               {fmtSignedPct(deltaAvg)} vs media zilei
             </span>
             <span className="text-xs font-mono tabular-nums text-ink-subtle">
@@ -709,25 +851,25 @@ export function LiveMarketView({
 
         <div className="p-5">
           <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-            <span>Medie zilnică ROPEX_DAM Base</span>
+            <span>ROPEX_DAM Base & ENTSO-E</span>
             {pzu?.summary.base_vs_yesterday_pct != null && (
-              <span className={`font-mono tabular-nums font-medium ${pzu.summary.base_vs_yesterday_pct <= 0 ? 'text-positive' : 'text-negative'}`}>
+              <span className={cn('font-mono tabular-nums font-medium', pzu.summary.base_vs_yesterday_pct <= 0 ? 'text-positive' : 'text-negative')}>
                 {fmtSignedPct(pzu.summary.base_vs_yesterday_pct)} vs ieri
               </span>
             )}
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono tabular-nums text-[26px] font-semibold tracking-tight text-ink">
+            <span className="font-mono tabular-nums text-[26px] font-semibold text-ink">
               {pzu ? fmtNum(convertCurrency(pzu.summary.base_ron_mwh, currency, fx), 2) : '—'}
             </span>
             <span className="text-xs font-medium text-ink-muted">{unitLabel}</span>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-ink-muted">
-            <div>Vârf: <span className="font-mono tabular-nums text-ink font-medium">{pzu?.summary.peak_ron_mwh ? fmtNum(convertCurrency(pzu.summary.peak_ron_mwh, currency, fx), 0) : '—'}</span></div>
-            <div>Gol: <span className="font-mono tabular-nums text-ink font-medium">{pzu?.summary.off_peak_ron_mwh ? fmtNum(convertCurrency(pzu.summary.off_peak_ron_mwh, currency, fx), 0) : '—'}</span></div>
+          <div className="mt-2 flex items-center justify-between text-xs text-ink-muted">
+            <span>Vârf: <strong className="font-mono text-ink">{pzu?.summary.peak_ron_mwh ? fmtNum(convertCurrency(pzu.summary.peak_ron_mwh, currency, fx), 0) : '—'}</strong></span>
+            <span>Gol: <strong className="font-mono text-ink">{pzu?.summary.off_peak_ron_mwh ? fmtNum(convertCurrency(pzu.summary.off_peak_ron_mwh, currency, fx), 0) : '—'}</strong></span>
           </div>
           {pzu?.summary.entsoe_avg_eur_mwh != null && (
-            <div className="mt-1.5 text-[11px] text-ink-subtle font-mono tabular-nums">
+            <div className="mt-1.5 text-[11px] font-mono tabular-nums text-ink-subtle">
               ENTSO-E BZN RO: {fmtNum(pzu.summary.entsoe_avg_eur_mwh, 2)} EUR/MWh
             </div>
           )}
@@ -735,44 +877,48 @@ export function LiveMarketView({
 
         <div className="p-5">
           <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-            <span>Amplitudine zilnică (min / max)</span>
-            <span className="font-mono text-[11px] text-ink-subtle">
-              {pzu?.summary.total_volume_mwh ? `${fmtInt(pzu.summary.total_volume_mwh)} MWh` : ''}
-            </span>
+            <span>Gaze angro BRM Spot & TTF</span>
+            <span className="font-mono text-[11px] text-ink-subtle">{latestBrm ? fmtShortDateRo(latestBrm.delivery_date) : '—'}</span>
           </div>
-          <div className="mt-2.5 space-y-1.5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-positive font-medium">Minim zilnic</span>
-              <span className="font-mono tabular-nums text-ink font-semibold">
-                {pzu?.summary.min_interval ? `${fmtNum(convertCurrency(pzu.summary.min_interval.price_ron_mwh, currency, fx), 2)} ${unitLabel} (${pzu.summary.min_interval.ts.slice(11, 16)})` : '—'}
-              </span>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="font-mono tabular-nums text-[26px] font-semibold text-ink">
+              {latestBrm ? fmtNum(convertCurrency(latestBrm.price_ron_mwh, currency, fx), 2) : '—'}
+            </span>
+            <span className="text-xs font-medium text-ink-muted">{unitLabel}</span>
+          </div>
+          <div className="mt-2 text-xs text-ink-muted space-y-1">
+            <div>
+              TTF Europa:{' '}
+              <strong className="font-mono tabular-nums text-ink">
+                {gasWholesale?.latest_ttf?.price_eur_mwh != null ? `${fmtNum(gasWholesale.latest_ttf.price_eur_mwh, 2)} EUR/MWh` : '—'}
+              </strong>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-negative font-medium">Maxim zilnic</span>
-              <span className="font-mono tabular-nums text-ink font-semibold">
-                {pzu?.summary.max_interval ? `${fmtNum(convertCurrency(pzu.summary.max_interval.price_ron_mwh, currency, fx), 2)} ${unitLabel} (${pzu.summary.max_interval.ts.slice(11, 16)})` : '—'}
-              </span>
+            <div>
+              Volum BRM:{' '}
+              <strong className="font-mono tabular-nums text-ink">
+                {latestBrm?.volume_mwh != null ? `${fmtInt(latestBrm.volume_mwh)} MWh` : '—'}
+              </strong>
             </div>
           </div>
         </div>
 
         <div className="p-5">
           <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-            <span>Sistemul Energetic Național (SEN)</span>
+            <span>Dispecerat SEN (Transelectrica)</span>
             <span className="font-mono text-[11px] text-ink-subtle">{senLatest ? senLatest.grid_timestamp.slice(11) : '—'}</span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono tabular-nums text-[26px] font-semibold tracking-tight text-ink">
+            <span className="font-mono tabular-nums text-[26px] font-semibold text-ink">
               {senLatest ? fmtInt(senLatest.consumption_mw) : '—'}
             </span>
             <span className="text-xs text-ink-muted">MW consum</span>
           </div>
           <div className="mt-2 flex items-center justify-between gap-2 text-xs">
             <span className="text-ink-muted">
-              Producție: <strong className="font-mono tabular-nums text-ink">{senLatest ? `${fmtInt(senLatest.production_mw)} MW` : '—'}</strong>
+              Prod: <strong className="font-mono tabular-nums text-ink">{senLatest ? `${fmtInt(senLatest.production_mw)} MW` : '—'}</strong>
             </span>
             {senLatest && (
-              <span className={`px-2 py-0.5 rounded font-mono tabular-nums font-medium ${isExporting ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative'}`}>
+              <span className={cn('px-2 py-0.5 rounded font-mono tabular-nums font-medium', isExporting ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative')}>
                 {isExporting ? 'Export' : 'Import'} {fmtInt(Math.abs(senLatest.balance_mw))} MW
               </span>
             )}
@@ -781,54 +927,72 @@ export function LiveMarketView({
       </section>
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8 bg-surface border border-border rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-border flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[15px] font-semibold text-ink">Curba de preț OPCOM PZU — România (BZN RO)</h2>
-              <p className="text-xs text-ink-muted mt-0.5">
-                PIP și volum tranzacționat pentru <span className="font-mono text-ink">{fmtShortDateRo(selectedDate || pzu?.delivery_date || '')}</span>
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {pzu && pzu.available_dates.length > 0 && (
-                <select
-                  aria-label="Ziua de livrare OPCOM"
-                  value={selectedDate || pzu.delivery_date}
-                  onChange={(e) => onDateChange(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs font-mono bg-canvas border border-border rounded-lg text-ink cursor-pointer"
-                >
-                  {pzu.available_dates.map((d) => (
-                    <option key={d} value={d}>{fmtShortDateRo(d)}</option>
-                  ))}
-                </select>
-              )}
-              <div className="inline-flex rounded-lg border border-border bg-canvas p-0.5 text-xs">
-                <button type="button" onClick={() => onResolutionChange('15m')} className={`px-2.5 py-1 rounded-md font-medium cursor-pointer ${resolution === '15m' ? 'bg-primary text-white' : 'text-ink-muted'}`}>15 min</button>
-                <button type="button" onClick={() => onResolutionChange('60m')} className={`px-2.5 py-1 rounded-md font-medium cursor-pointer ${resolution === '60m' ? 'bg-primary text-white' : 'text-ink-muted'}`}>Orar</button>
+        <div className="lg:col-span-8 space-y-5">
+          <div className="bg-surface border border-border rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-border flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[15px] font-semibold text-ink">Curba de preț OPCOM PZU — România (BZN RO)</h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  PIP și volum tranzacționat pentru <span className="font-mono text-ink">{fmtShortDateRo(selectedDate || pzu?.delivery_date || '')}</span>
+                </p>
               </div>
-              <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted px-2 cursor-pointer">
-                <input type="checkbox" checked={showYesterday} onChange={(e) => setShowYesterday(e.target.checked)} className="accent-primary" />
-                <span>Compară ieri</span>
-              </label>
-              <button type="button" onClick={onRefresh} disabled={refreshing} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-ink hover:bg-canvas cursor-pointer">
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                Actualizează
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {pzu && pzu.available_dates.length > 0 && (
+                  <select
+                    aria-label="Ziua de livrare OPCOM"
+                    value={selectedDate || pzu.delivery_date}
+                    onChange={(e) => onDateChange(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs font-mono bg-canvas border border-border rounded-lg text-ink cursor-pointer"
+                  >
+                    {pzu.available_dates.map((d) => (
+                      <option key={d} value={d}>{fmtShortDateRo(d)}</option>
+                    ))}
+                  </select>
+                )}
+                <div className="inline-flex rounded-lg border border-border bg-canvas p-0.5 text-xs">
+                  <button type="button" onClick={() => onResolutionChange('15m')} className={cn('px-2.5 py-1 rounded-md font-medium cursor-pointer', resolution === '15m' ? 'bg-primary text-white' : 'text-ink-muted')}>15 min</button>
+                  <button type="button" onClick={() => onResolutionChange('60m')} className={cn('px-2.5 py-1 rounded-md font-medium cursor-pointer', resolution === '60m' ? 'bg-primary text-white' : 'text-ink-muted')}>Orar</button>
+                </div>
+                <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted px-2 cursor-pointer">
+                  <input type="checkbox" checked={showYesterday} onChange={(e) => setShowYesterday(e.target.checked)} className="accent-primary" />
+                  <span>Compară ieri</span>
+                </label>
+                <button type="button" onClick={onRefresh} disabled={refreshing} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-ink hover:bg-canvas cursor-pointer">
+                  <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} aria-hidden="true" />
+                  Actualizează
+                </button>
+              </div>
+            </div>
+            <div className="p-4">
+              <div ref={expertChartRef} className="w-full h-[350px]" />
+            </div>
+            <div className="px-5 py-2.5 bg-canvas/70 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+              <div className="flex items-center gap-3">
+                <a href={pzu?.source.url || 'https://www.opcom.ro'} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
+                  {pzu?.source.name || 'OPCOM'} <ExternalLink className="size-3" aria-hidden="true" />
+                </a>
+                {pzu?.source.content_hash && (
+                  <span className="font-mono bg-surface border border-border px-1.5 py-0.5 rounded">SHA-256: {shortHash(pzu.source.content_hash)}</span>
+                )}
+              </div>
+              <span className="font-mono tabular-nums">Colectat: {pzu?.source.fetched_at ? new Date(pzu.source.fetched_at).toLocaleString('ro-RO') : '—'}</span>
             </div>
           </div>
-          <div className="p-4">
-            <div ref={expertChartRef} className="w-full h-[380px]" />
-          </div>
-          <div className="px-5 py-2.5 bg-canvas/70 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
-            <div className="flex items-center gap-3">
-              <a href={pzu?.source.url || 'https://www.opcom.ro'} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
-                {pzu?.source.name || 'OPCOM'} <ExternalLink className="w-3 h-3" />
+
+          {/* Expert Wholesale Gas Chart */}
+          <div className="bg-surface border border-border rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[15px] font-semibold text-ink">Piața angro gaze naturale — BRM România vs. TTF Europa</h2>
+                <p className="text-xs text-ink-muted mt-0.5">Contracte zilnice Day-Ahead (BRM) și reper european ICE TTF</p>
+              </div>
+              <a href="https://brm.ro/piata-gaze-naturale/" target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
+                BRM <ExternalLink className="size-3" aria-hidden="true" />
               </a>
-              {pzu?.source.content_hash && (
-                <span className="font-mono bg-surface border border-border px-1.5 py-0.5 rounded">SHA-256: {shortHash(pzu.source.content_hash)}</span>
-              )}
             </div>
-            <span className="font-mono tabular-nums">Colectat: {pzu?.source.fetched_at ? new Date(pzu.source.fetched_at).toLocaleString('ro-RO') : '—'}</span>
+            <div className="p-4">
+              <div ref={gasChartRef} className="w-full h-[250px]" />
+            </div>
           </div>
         </div>
 
@@ -838,8 +1002,8 @@ export function LiveMarketView({
               <h2 className="text-[15px] font-semibold text-ink">Mix producție SEN (live)</h2>
               <p className="text-xs text-ink-muted mt-0.5">Transelectrica SCADA · la 20s</p>
             </div>
-            <a href="https://www.transelectrica.ro/ro/web/tel/sistemul-energetic-national" target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
-              Sursă <ExternalLink className="w-3 h-3" />
+            <a href="https://www.transelectrica.ro/ro/web/tel/sistemul-energetic-national" target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
+              Sursă <ExternalLink className="size-3" aria-hidden="true" />
             </a>
           </div>
           <div className="p-5 space-y-3">
@@ -847,7 +1011,7 @@ export function LiveMarketView({
               <div key={item.key} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-2 text-ink font-medium">
-                    <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: item.color }} />
+                    <span className="size-2.5 rounded-sm shrink-0" style={{ backgroundColor: item.color }} aria-hidden="true" />
                     {item.label}
                   </span>
                   <span className="font-mono tabular-nums text-ink">
@@ -870,7 +1034,7 @@ export function LiveMarketView({
                 <div key={country} className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-canvas border border-border/70 text-xs">
                   <span className="font-medium text-ink">{country}</span>
                   <div className="flex items-center gap-2">
-                    <span className={`text-[11px] font-medium ${mw === 0 ? 'text-ink-subtle' : mw < 0 ? 'text-positive' : 'text-negative'}`}>
+                    <span className={cn('text-[11px] font-medium', mw === 0 ? 'text-ink-subtle' : mw < 0 ? 'text-positive' : 'text-negative')}>
                       {mw === 0 ? 'Neutru' : mw < 0 ? 'Export' : 'Import'}
                     </span>
                     <span className="font-mono tabular-nums font-semibold text-ink min-w-[82px] text-right whitespace-nowrap">

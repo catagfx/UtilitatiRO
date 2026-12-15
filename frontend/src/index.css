@@ -5,38 +5,67 @@
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #F6F8FB;
+  /* Paletă editorială sobră, fără slop — o singură culoare de accent principală (#0F52BA) */
+  --color-canvas: #F5F6F8;
   --color-surface: #FFFFFF;
-  --color-surface-subtle: #EEF2F7;
-  --color-border: #DCE4EE;
-  --color-border-strong: #B8C5D6;
-  --color-ink: #102033;
-  --color-ink-muted: #44576D;
-  --color-ink-subtle: #66798F;
+  --color-surface-subtle: #EDF0F4;
+  --color-border: #DDE2E9;
+  --color-border-strong: #B8C2D0;
 
-  --color-primary: #1459E6;
-  --color-primary-soft: #EBF2FF;
-  --color-gas: #C25E0A;
-  --color-gas-soft: #FFF4E8;
-  --color-water: #0A7B75;
-  --color-water-soft: #E7F7F6;
-  --color-positive: #127A48;
-  --color-positive-soft: #E7F7EE;
-  --color-warning: #B45309;
-  --color-warning-soft: #FEF5E7;
-  --color-negative: #C81E1E;
-  --color-negative-soft: #FDECEC;
+  --color-ink: #111827;
+  --color-ink-muted: #4B5563;
+  --color-ink-subtle: #6B7280;
+
+  /* Un singur accent principal de acțiune */
+  --color-primary: #0F52BA;
+  --color-primary-hover: #0B4094;
+  --color-primary-soft: #EBF2FC;
+
+  /* Semantice (folosite strict pentru sens, nu pentru decor) */
+  --color-positive: #136F42;
+  --color-positive-soft: #EAF6EF;
+  --color-warning: #9A5B06;
+  --color-warning-soft: #FDF4E6;
+  --color-negative: #B91C1C;
+  --color-negative-soft: #FCECEC;
+
+  /* Nuanțe discrete pentru serii de grafic și hartă hidrologică */
+  --color-gas: #B45309;
+  --color-gas-soft: #FEF4E8;
+  --color-water: #0D6E6E;
+  --color-water-soft: #E8F5F5;
+  --color-whatsapp: #128C7E;
+  --color-whatsapp-hover: #0E7065;
 }
 
 @layer base {
-  html,
-  body {
+  html {
     background-color: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: rgba(15, 82, 186, 0.12);
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  button,
+  a,
+  select,
+  input {
+    touch-action: manipulation;
   }
 
   button:focus-visible,
@@ -47,44 +76,39 @@
     outline-offset: 2px;
   }
 
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 }
 
-@keyframes livePulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.45;
-    transform: scale(0.85);
-  }
+.safe-top {
+  padding-top: env(safe-area-inset-top);
 }
 
-.live-dot {
-  animation: livePulse 2.2s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .live-dot {
-    animation: none;
-  }
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .maplibregl-popup-content {
   background: #FFFFFF !important;
-  color: #102033 !important;
-  border: 1px solid #B8C5D6 !important;
-  border-radius: 10px !important;
-  padding: 10px 14px !important;
-  box-shadow: 0 6px 20px rgba(16, 32, 51, 0.12) !important;
+  color: #111827 !important;
+  border: 1px solid #B8C2D0 !important;
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.1) !important;
   font-family: "Plus Jakarta Sans", sans-serif !important;
 }
 
 .maplibregl-ctrl-group {
-  border-radius: 10px !important;
-  box-shadow: 0 2px 8px rgba(16, 32, 51, 0.08) !important;
-  border: 1px solid #DCE4EE !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.08) !important;
+  border: 1px solid #DDE2E9 !important;
 }

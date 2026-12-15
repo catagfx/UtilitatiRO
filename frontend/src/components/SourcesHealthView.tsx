@@ -1,6 +1,7 @@
 import { CheckCircle2, Database, ExternalLink, FileCode2, Play, ShieldAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { HealthResponse, RawSnapshotSummary } from '../types/api';
+import { cn } from '../utils/cn';
 import { fmtInt, shortHash } from '../utils/format';
 
 export function SourcesHealthView() {
@@ -38,18 +39,18 @@ export function SourcesHealthView() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* System Health Summary */}
       {health && (
-        <section className="bg-surface border border-border rounded grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-border">
+        <section className="bg-surface border border-border rounded-xl grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-border overflow-hidden">
           <div className="p-4">
             <div className="text-xs text-ink-muted">Stare & Runtime</div>
             <div className="mt-1.5 flex items-center gap-2 font-semibold text-sm text-positive">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
               <span>{health.status === 'ok' ? 'Operațional' : 'Degradat'}</span>
             </div>
             <div className="mt-1 text-[11px] font-mono text-ink-subtle truncate" title={health.database_engine}>
-              {health.runtime || 'Node.js API'}
+              {health.runtime || 'ASP.NET Core API'}
             </div>
           </div>
           <div className="p-4">
@@ -83,18 +84,18 @@ export function SourcesHealthView() {
               <a
                 href="/api/openapi.json"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
               >
                 OpenAPI 3.1 JSON
-                <ExternalLink className="w-3 h-3" />
+                <ExternalLink className="size-3" aria-hidden="true" />
               </a>
             </div>
             <a
               href="/health"
               target="_blank"
-              rel="noreferrer"
-              className="px-2 py-1 rounded-[2px] bg-canvas border border-border font-mono text-[11px] text-ink hover:bg-surface-subtle"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1 rounded-md bg-canvas border border-border font-mono text-[11px] text-ink hover:bg-surface-subtle transition-colors duration-150"
             >
               /health
             </a>
@@ -103,15 +104,15 @@ export function SourcesHealthView() {
       )}
 
       {/* Collectors Health Table */}
-      <section className="bg-surface border border-border rounded overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+      <section className="bg-surface border border-border rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-[15px] font-semibold text-ink">Stare collectori (Worker Services)</h2>
+            <h2 className="text-base font-bold text-ink">Stare collectori (Worker Services)</h2>
             <p className="text-xs text-ink-muted mt-0.5">
               Monitorizare live a execuțiilor, latenței și detectării modificărilor prin hash SHA-256
             </p>
           </div>
-          <span className="font-mono text-xs text-ink-subtle">
+          <span className="font-mono text-xs text-ink-subtle tabular-nums">
             Clienți SSE: {health?.sse_clients ?? 0}
           </span>
         </div>
@@ -135,13 +136,14 @@ export function SourcesHealthView() {
                   <td className="py-3 px-4 font-mono font-medium text-ink">{c.collector_name}</td>
                   <td className="py-3 px-3">
                     <span
-                      className={`px-2 py-0.5 rounded-[2px] text-[11px] font-medium ${
+                      className={cn(
+                        'px-2 py-0.5 rounded-md text-[11px] font-semibold',
                         c.status === 'ok'
                           ? 'bg-positive-soft text-positive'
                           : c.status === 'degraded'
                             ? 'bg-gas-soft text-gas'
-                            : 'bg-negative-soft text-negative'
-                      }`}
+                            : 'bg-negative-soft text-negative',
+                      )}
                     >
                       {c.status}
                     </span>
@@ -161,10 +163,10 @@ export function SourcesHealthView() {
                       type="button"
                       disabled={runningCollector === c.collector_name}
                       onClick={() => runCollector(c.collector_name)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-border bg-canvas text-ink hover:bg-surface-subtle disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-8 px-2.5 py-1 rounded-md border border-border bg-canvas text-ink hover:bg-surface-subtle disabled:opacity-50 transition-colors duration-150 cursor-pointer"
                     >
-                      <Play className="w-3 h-3" />
-                      {runningCollector === c.collector_name ? 'Rulează...' : 'Rulează acum'}
+                      <Play className="size-3" aria-hidden="true" />
+                      {runningCollector === c.collector_name ? 'Rulează…' : 'Rulează acum'}
                     </button>
                   </td>
                 </tr>
@@ -175,12 +177,12 @@ export function SourcesHealthView() {
       </section>
 
       {/* Raw Snapshot Inspector + Methodology */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 bg-surface border border-border rounded overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-border flex items-center gap-2">
-            <Database className="w-4 h-4 text-ink" />
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 bg-surface border border-border rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-border flex items-center gap-2.5">
+            <Database className="size-4 text-ink" aria-hidden="true" />
             <div>
-              <h3 className="text-[15px] font-semibold text-ink">Jurnal audit raw_snapshot</h3>
+              <h3 className="text-base font-bold text-ink">Jurnal audit raw_snapshot</h3>
               <p className="text-xs text-ink-muted">
                 Click pe orice captură pentru a inspecta payload-ul brut și a verifica integritatea parsării
               </p>
@@ -193,15 +195,16 @@ export function SourcesHealthView() {
                 key={s.id}
                 type="button"
                 onClick={() => inspectSnapshot(s.id)}
-                className={`w-full px-5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                  activeSnap?.id === s.id ? 'bg-primary-soft/60' : 'hover:bg-canvas'
-                }`}
+                className={cn(
+                  'w-full px-5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors duration-150 cursor-pointer',
+                  activeSnap?.id === s.id ? 'bg-primary-soft/60' : 'hover:bg-canvas',
+                )}
               >
                 <div className="min-w-0">
                   <div className="font-mono font-medium text-ink truncate">{s.source}</div>
                   <div className="text-[11px] text-ink-subtle truncate">{s.source_url}</div>
                 </div>
-                <div className="text-right font-mono shrink-0">
+                <div className="text-right font-mono shrink-0 tabular-nums">
                   <div className="text-ink">{shortHash(s.content_hash)}</div>
                   <div className="text-[10px] text-ink-subtle">
                     {(s.byte_size / 1024).toFixed(1)} KB · HTTP {s.http_status}
@@ -213,58 +216,64 @@ export function SourcesHealthView() {
 
           {activeSnap && (
             <div className="p-4 border-t border-border bg-canvas">
-              <div className="flex items-center justify-between text-xs mb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
                 <span className="font-mono font-semibold text-ink flex items-center gap-1.5">
-                  <FileCode2 className="w-3.5 h-3.5" />
+                  <FileCode2 className="size-3.5" aria-hidden="true" />
                   Snapshot #{activeSnap.id} ({activeSnap.source})
                 </span>
-                <span className="font-mono text-[11px] text-ink-subtle">SHA-256: {activeSnap.content_hash}</span>
+                <span className="font-mono text-[11px] text-ink-subtle break-all">
+                  SHA-256: {activeSnap.content_hash}
+                </span>
               </div>
-              <pre className="p-3 bg-surface border border-border rounded-[2px] text-[11px] font-mono text-ink overflow-x-auto max-h-52 whitespace-pre-wrap">
+              <pre className="p-3 bg-surface border border-border rounded-lg text-[11px] font-mono text-ink overflow-x-auto max-h-52 whitespace-pre-wrap">
                 {activeSnap.payload.slice(0, 2600)}
-                {activeSnap.payload.length > 2600 ? '\n... (trunchiat pentru previzualizare)' : ''}
+                {activeSnap.payload.length > 2600 ? '\n… (trunchiat pentru previzualizare)' : ''}
               </pre>
             </div>
           )}
         </div>
 
         {/* Methodology & Disclaimer */}
-        <div className="lg:col-span-5 bg-surface border border-border rounded p-5 space-y-4 text-xs leading-relaxed">
-          <h3 className="text-[15px] font-semibold text-ink">Surse de date și metodologie</h3>
+        <div className="lg:col-span-5 bg-surface border border-border rounded-xl p-5 sm:p-6 space-y-4 text-xs leading-relaxed">
+          <h3 className="text-base font-bold text-ink">Surse de date și metodologie</h3>
 
-          <div className="space-y-2.5 text-ink-muted">
+          <div className="space-y-3 text-ink-muted">
             <p>
-              <strong className="text-ink">1. Flux real-time (piața de energie):</strong> Prețurile PZU sunt
-              colectate direct din exporturile oficiale CSV publicate de <strong>OPCOM</strong> la rezoluție de
-              15 minute (96 intervale/zi), cross-verificate cu <strong>ENTSO-E BZN RO</strong>, iar balanța
-              producție/consum/mix și schimburile transfrontaliere sunt preluate live la 20s din feed-ul
-              public <strong>Transelectrica SEN</strong>.
+              <strong className="text-ink">1. Electricitate angro & rețea live:</strong> Prețurile PZU sunt colectate
+              direct din exporturile oficiale CSV publicate de <strong>OPCOM</strong> (96 intervale/zi la 15 minute),
+              cross-verificate cu <strong>ENTSO-E BZN RO</strong>, iar balanța producție/consum/mix și schimburile
+              transfrontaliere vin live la 20s din feed-ul public <strong>Transelectrica SEN</strong>.
             </p>
             <p>
-              <strong className="text-ink">2. Oferte comerciale (electricitate & gaze):</strong> Combină un
-              scraper HTML conform <code className="font-mono">robots.txt</code> (PPC Energie) cu catalogul
-              ANRE/POSF, separând explicit energia activă, distribuția, transportul, abonamentul zilnic,
-              <strong> TVA 21%</strong> și plafonul OUG nr. 12/2026 la gaze casnice.
+              <strong className="text-ink">2. Gaze naturale angro (BRM + TTF):</strong> Prețurile spot Day-Ahead și
+              Within-Day din România sunt preluate din statisticile publice ale{' '}
+              <strong>Bursei Române de Mărfuri (BRM)</strong>, alături de reperul european <strong>Dutch TTF</strong>{' '}
+              convertit în lei la cursul EUR/RON al zilei.
             </p>
             <p>
-              <strong className="text-ink">3. Apă și canalizare (curatariat oficial):</strong> Tarifele celor 39 de
-              operatori regionali (acoperind integral <strong>42/42 județe</strong>) sunt menținute într-un fișier
-              JSON versionat și validat automat, cu referință la decizia <strong>ANRSC</strong> și cota de{' '}
-              <strong>TVA 11%</strong>.
+              <strong className="text-ink">3. Oferte comerciale (electricitate & gaze):</strong> Combină un scraper HTML
+              conform <code className="font-mono">robots.txt</code> (PPC Energie) cu catalogul ANRE/POSF, separând
+              explicit energia activă, distribuția, transportul, abonamentul zilnic, <strong>TVA 21%</strong> și
+              plafonul OUG nr. 12/2026 la gaze casnice (0,31 lei/kWh).
+            </p>
+            <p>
+              <strong className="text-ink">4. Apă și canalizare (curatariat oficial):</strong> Tarifele celor 39 de
+              operatori regionali (acoperind integral <strong>42/42 județe</strong>) sunt menținute într-un fișier JSON
+              versionat și validat automat, cu referință la decizia <strong>ANRSC</strong> și <strong>TVA 11%</strong>.
             </p>
           </div>
 
-          <div className="p-3 rounded-[2px] bg-canvas border border-border flex items-start gap-2.5">
-            <ShieldAlert className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-lg bg-canvas border border-border flex items-start gap-2.5">
+            <ShieldAlert className="size-4 text-ink-muted shrink-0 mt-0.5" aria-hidden="true" />
             <div className="text-[11px] text-ink-muted">
-              <strong className="text-ink">Notă informativă:</strong> Datele provin exclusiv din surse publice,
-              cu respectarea frecvențelor rezonabile de interogare și citarea sursei oficiale. Valorile au caracter
+              <strong className="text-ink">Notă informativă:</strong> Datele provin exclusiv din surse publice, cu
+              respectarea frecvențelor rezonabile de interogare și citarea sursei oficiale. Valorile au caracter
               informativ; pentru contractare consultați comparatorul oficial{' '}
               <a
                 href="https://posf.ro"
                 target="_blank"
-                rel="noreferrer"
-                className="text-primary hover:underline"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline font-medium"
               >
                 ANRE / POSF
               </a>

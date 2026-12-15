@@ -1,5 +1,5 @@
 export type Currency = 'RON' | 'EUR';
-export type TabId = 'live' | 'offers' | 'water' | 'alerts' | 'health';
+export type TabId = 'live' | 'offers' | 'house' | 'water' | 'alerts' | 'health';
 
 export interface PzuInterval {
   ts: string;
@@ -61,6 +61,51 @@ export interface PzuHistoryItem {
   peak_ron_mwh: number;
   off_peak_ron_mwh: number;
   total_volume_mwh: number;
+}
+
+export interface GasWholesaleResponse {
+  fx_eur_ron: number;
+  oug_cap_ron_kwh_with_vat: number;
+  latest_brm_da: {
+    delivery_date: string;
+    price_ron_mwh: number;
+    price_eur_mwh: number | null;
+    price_ron_kwh: number;
+    volume_mwh: number | null;
+    delta_vs_prev_pct: number | null;
+  } | null;
+  latest_brm_wd: {
+    delivery_date: string;
+    price_ron_mwh: number;
+    price_ron_kwh: number;
+    volume_mwh: number | null;
+  } | null;
+  latest_ttf: {
+    delivery_date: string;
+    price_eur_mwh: number | null;
+    price_ron_mwh: number;
+    price_ron_kwh: number;
+  } | null;
+  source: {
+    brm_name: string;
+    brm_url: string;
+    ttf_name: string;
+    content_hash: string | null;
+    fetched_at: string | null;
+  };
+  history_brm: Array<{
+    delivery_date: string;
+    price_ron_mwh: number;
+    price_eur_mwh: number | null;
+    price_ron_kwh: number;
+    volume_mwh: number | null;
+  }>;
+  history_ttf: Array<{
+    delivery_date: string;
+    price_eur_mwh: number | null;
+    price_ron_mwh: number;
+    price_ron_kwh: number;
+  }>;
 }
 
 export interface SenTelemetry {

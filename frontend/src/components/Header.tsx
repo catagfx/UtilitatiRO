@@ -1,5 +1,16 @@
-import { Bell, Droplets, Flame, Home, MapPin, Server, SlidersHorizontal, Zap } from 'lucide-react';
+import {
+  Bell,
+  Calculator,
+  Droplets,
+  FileSearch,
+  Home,
+  MapPin,
+  Server,
+  SlidersHorizontal,
+  Zap,
+} from 'lucide-react';
 import type { Currency, TabId } from '../types/api';
+import { cn } from '../utils/cn';
 import { ROMANIA_COUNTIES } from '../utils/counties';
 import { fmtNum } from '../utils/format';
 
@@ -36,137 +47,127 @@ export function Header({
   fxEurRon,
   alertCount,
 }: HeaderProps) {
-  const tabs: Array<{ id: TabId; label: string; icon: typeof Home; activeStyle: string }> = [
-    {
-      id: 'live',
-      label: expertMode ? 'Piața Live (PZU & SEN)' : 'Acasă',
-      icon: Home,
-      activeStyle: 'bg-primary text-white border-primary shadow-xs',
-    },
-    {
-      id: 'offers',
-      label: expertMode ? 'Comparator Oferte' : 'Curent & Gaze',
-      icon: Flame,
-      activeStyle: 'bg-gas text-white border-gas shadow-xs',
-    },
-    {
-      id: 'water',
-      label: expertMode ? 'Hartă Apă & Canal' : 'Apă',
-      icon: Droplets,
-      activeStyle: 'bg-water text-white border-water shadow-xs',
-    },
-    {
-      id: 'alerts',
-      label: 'Alerte',
-      icon: Bell,
-      activeStyle: 'bg-ink text-white border-ink shadow-xs',
-    },
+  const tabs: Array<{ id: TabId; label: string; mobileLabel: string; icon: typeof Home }> = [
+    { id: 'live', label: expertMode ? 'Piața Live' : 'Azi', mobileLabel: 'Azi', icon: Home },
+    { id: 'offers', label: 'Verifică factura', mobileLabel: 'Factură', icon: FileSearch },
+    { id: 'house', label: 'Costul casei', mobileLabel: 'Casa', icon: Calculator },
+    { id: 'water', label: 'Apă', mobileLabel: 'Apă', icon: Droplets },
+    { id: 'alerts', label: 'Alerte', mobileLabel: 'Alerte', icon: Bell },
   ];
 
   if (expertMode) {
-    tabs.push({
-      id: 'health',
-      label: 'Date tehnice & Health',
-      icon: Server,
-      activeStyle: 'bg-ink text-white border-ink shadow-xs',
-    });
+    tabs.push({ id: 'health', label: 'Date tehnice', mobileLabel: 'Tehnic', icon: Server });
   }
 
+  const containerWidth = expertMode ? 'max-w-[1380px]' : 'max-w-[1120px]';
+
   return (
-    <header className="sticky top-0 z-30 bg-surface border-b border-border shadow-[0_1px_4px_rgba(16,32,51,0.04)]">
-      <div className={`${expertMode ? 'max-w-[1400px]' : 'max-w-[1160px]'} mx-auto px-4 sm:px-6`}>
-        {/* Top Row: Brand + County Picker + Simple/Expert Switch */}
-        <div className="py-2.5 sm:py-3 flex items-center justify-between gap-2.5">
+    <header className="sticky top-0 z-30 bg-surface border-b border-border safe-top">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded-lg"
+      >
+        Sari direct la conținut
+      </a>
+
+      <div className={cn(containerWidth, 'mx-auto px-4 sm:px-6')}>
+        {/* Top Row: Brand + County Picker + Status + Expert Toggle */}
+        <div className="py-3 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => onTabChange('live')}
-            className="flex items-center gap-2.5 sm:gap-3 text-left cursor-pointer group min-w-0"
+            className="flex items-center gap-2.5 text-left cursor-pointer min-w-0 group"
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary flex items-center justify-center text-white shrink-0">
-              <Zap className="w-5 h-5 stroke-[2.25]" />
-            </div>
-            <div className="leading-tight truncate">
-              <div className="font-bold text-[17px] sm:text-[18px] tracking-tight text-ink group-hover:text-primary transition-colors">
+            <span
+              className="size-8 rounded-lg bg-primary text-white flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <Zap className="size-4 stroke-[2.25]" />
+            </span>
+            <span className="leading-tight truncate">
+              <span className="block font-bold text-[17px] text-ink group-hover:text-primary transition-colors duration-150" translate="no">
                 UtilitățiRO
-              </div>
-              <div className="text-[13px] text-ink-muted hidden md:block">
-                Prețuri la curent, gaze și apă pe înțelesul tuturor
-              </div>
-            </div>
+              </span>
+              <span className="hidden md:block text-xs text-ink-subtle">
+                Prețuri actuale la curent, gaze și apă
+              </span>
+            </span>
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Global County Picker — effortless personalization */}
-            <label className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-primary-soft border border-primary/20 text-sm text-ink cursor-pointer">
-              <MapPin className="w-4 h-4 text-primary shrink-0" />
-              <span className="hidden lg:inline text-ink-muted font-medium">Județul tău:</span>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <label
+              htmlFor="global-county-select"
+              className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-lg bg-canvas border border-border text-sm text-ink cursor-pointer hover:border-border-strong transition-colors duration-150"
+            >
+              <MapPin className="size-4 text-primary shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline text-ink-muted">Județ:</span>
               <select
-                aria-label="Alege județul tău"
+                id="global-county-select"
+                name="judet"
                 value={selectedCounty}
                 onChange={(e) => onCountyChange(e.target.value)}
-                className="font-semibold text-primary bg-transparent focus:outline-none cursor-pointer pr-0.5 max-w-[125px] sm:max-w-none"
+                className="font-semibold text-ink bg-transparent focus-visible:outline-none cursor-pointer max-w-[125px] sm:max-w-none"
               >
                 {ROMANIA_COUNTIES.map((c) => (
-                  <option key={c.key} value={c.key} className="text-ink bg-white">
+                  <option key={c.key} value={c.key} className="bg-surface text-ink">
                     {c.label}
                   </option>
                 ))}
               </select>
             </label>
 
-            {/* Reassuring Live Badge */}
             <div
-              className="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-positive-soft text-positive text-xs font-semibold"
-              title="Datele se actualizează automat din surse oficiale românești"
+              className="hidden md:inline-flex items-center gap-2 px-2.5 py-1.5 text-xs text-ink-muted"
+              aria-live="polite"
             >
-              <span className={`w-2 h-2 rounded-full ${sseConnected ? 'bg-positive live-dot' : 'bg-warning'}`} />
-              <span>{sseConnected ? 'Actualizat live' : 'Se actualizează...'}</span>
+              <span
+                className={cn(
+                  'size-2 rounded-full shrink-0',
+                  sseConnected ? 'bg-positive' : 'bg-warning',
+                )}
+                aria-hidden="true"
+              />
+              <span>{sseConnected ? 'Date actualizate' : 'Se reconectează…'}</span>
               {expertMode && gridTimestamp && (
-                <span className="font-mono font-normal border-l border-positive/30 pl-2">
+                <span className="font-mono tabular-nums text-ink-subtle border-l border-border pl-2">
                   SEN {gridTimestamp.slice(11)}
                 </span>
               )}
             </div>
 
-            {/* Mode Switch: Simplu vs Avansat (desktop; pe mobil e în subsol ca să nu încarce antetul) */}
             <button
               type="button"
               onClick={() => onExpertModeChange(!expertMode)}
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+              aria-pressed={expertMode}
+              className={cn(
+                'hidden sm:inline-flex items-center gap-1.5 min-h-10 px-3 rounded-lg border text-xs font-semibold transition-colors duration-150 cursor-pointer',
                 expertMode
                   ? 'bg-ink text-white border-ink'
-                  : 'bg-surface text-ink-muted border-border hover:text-ink hover:bg-canvas'
-              }`}
-              title="Comută între modul simplu (pe înțelesul tuturor) și modul avansat (date tehnice de bursă)"
+                  : 'bg-surface text-ink-muted border-border hover:text-ink hover:border-border-strong',
+              )}
             >
-              <SlidersHorizontal className="w-4 h-4" />
-              <span>Mod avansat</span>
-              <span
-                className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  expertMode ? 'bg-white/20 text-white' : 'bg-surface-subtle text-ink-subtle'
-                }`}
-              >
-                {expertMode ? 'PORNIT' : 'OPRIT'}
-              </span>
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              <span>{expertMode ? 'Mod avansat: pornit' : 'Mod avansat'}</span>
             </button>
           </div>
         </div>
 
-        {/* Expert-only quick controls row */}
+        {/* Expert currency & VAT bar */}
         {expertMode && (
-          <div className="pb-2.5 flex flex-wrap items-center justify-end gap-2.5 text-xs border-t border-border/60 pt-2">
+          <div className="pb-2.5 pt-2 border-t border-border/70 flex flex-wrap items-center justify-end gap-3 text-xs">
             <span className="text-ink-muted">
-              Curs BCE: <strong className="font-mono text-ink">1 EUR = {fmtNum(fxEurRon, 4)} RON</strong>
+              Curs BCE: <strong className="font-mono tabular-nums text-ink">1 EUR = {fmtNum(fxEurRon, 4)} RON</strong>
             </span>
-            <div className="inline-flex rounded-lg border border-border bg-canvas p-0.5">
+            <div className="inline-flex rounded-lg border border-border bg-canvas p-0.5" role="group" aria-label="Monedă">
               {(['RON', 'EUR'] as Currency[]).map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => onCurrencyChange(c)}
-                  className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
-                    currency === c ? 'bg-ink text-white' : 'text-ink-muted hover:text-ink'
-                  }`}
+                  className={cn(
+                    'px-2.5 py-1 rounded-md font-semibold transition-colors duration-150 cursor-pointer',
+                    currency === c ? 'bg-ink text-white' : 'text-ink-muted hover:text-ink',
+                  )}
                 >
                   {c}
                 </button>
@@ -175,43 +176,48 @@ export function Header({
             <button
               type="button"
               onClick={() => onIncludeVatChange(!includeVat)}
-              className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+              aria-pressed={includeVat}
+              className={cn(
+                'px-3 py-1.5 rounded-lg border font-semibold transition-colors duration-150 cursor-pointer',
                 includeVat
                   ? 'bg-primary-soft border-primary/30 text-primary'
-                  : 'bg-canvas border-border text-ink-muted'
-              }`}
+                  : 'bg-canvas border-border text-ink-muted hover:text-ink',
+              )}
             >
-              {includeVat ? 'Prețuri cu TVA' : 'Prețuri fără TVA'}
+              {includeVat ? 'Cu TVA inclus' : 'Fără TVA'}
             </button>
           </div>
         )}
 
-        {/* Primary Navigation Buttons — all 4 visible on mobile without horizontal scrolling */}
-        <nav className={`pb-2.5 pt-1 ${expertMode ? 'flex overflow-x-auto' : 'grid grid-cols-4 sm:flex'} gap-1.5 sm:gap-2`}>
+        {/* Editorial Underline Navigation — crisp, high-clarity, zero pill clutter */}
+        <nav
+          aria-label="Navigație principală"
+          className={cn(
+            'border-t border-border/70 -mx-4 px-4 sm:mx-0 sm:px-0',
+            expertMode ? 'flex items-center gap-1 overflow-x-auto' : 'grid grid-cols-5 sm:flex sm:items-center sm:gap-2',
+          )}
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
-            const shortMobileLabel = tab.id === 'offers' && !expertMode ? 'Factură' : tab.label;
             return (
               <button
                 key={tab.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onTabChange(tab.id)}
-                className={`inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-5 py-2 sm:py-2.5 min-h-[44px] rounded-xl border text-xs sm:text-[15px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={cn(
+                  'inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-12 px-1 sm:px-3.5 py-2 border-b-2 text-[11px] sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer',
                   active
-                    ? tab.activeStyle
-                    : 'bg-canvas border-border text-ink hover:bg-surface-subtle'
-                }`}
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-ink-muted hover:text-ink hover:border-border-strong',
+                )}
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="sm:hidden">{shortMobileLabel}</span>
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">{tab.mobileLabel}</span>
                 <span className="hidden sm:inline">{tab.label}</span>
                 {tab.id === 'alerts' && alertCount > 0 && (
-                  <span
-                    className={`hidden sm:inline-block px-2 py-0.5 text-xs font-mono rounded-full font-bold ${
-                      active ? 'bg-white/25 text-white' : 'bg-negative-soft text-negative'
-                    }`}
-                  >
+                  <span className="hidden sm:inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[11px] font-mono tabular-nums rounded-full bg-negative-soft text-negative font-semibold">
                     {alertCount}
                   </span>
                 )}

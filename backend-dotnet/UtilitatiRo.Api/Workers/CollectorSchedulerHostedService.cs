@@ -8,6 +8,7 @@ public sealed class CollectorSchedulerHostedService(
     TranselectricaCollector sen,
     OpcomPzuCollector opcom,
     EntsoeCollector entsoe,
+    BrmGasCollector brmGas,
     SupplierScraperCollector scraper,
     DbRepository repo,
     AlertEngineService alertEngine,
@@ -37,6 +38,7 @@ public sealed class CollectorSchedulerHostedService(
         await sen.RunAsync(stoppingToken);
         await opcom.RunAsync(backfillDays: 6, stoppingToken);
         await entsoe.RunAsync(stoppingToken);
+        await brmGas.RunAsync(stoppingToken);
         await scraper.RunAsync(stoppingToken);
         await EvaluateLiveAlertsAsync(stoppingToken);
 
@@ -56,6 +58,7 @@ public sealed class CollectorSchedulerHostedService(
         var entsoeLoop = RunPeriodicAsync(TimeSpan.FromHours(1), async ct =>
         {
             await entsoe.RunAsync(ct);
+            await brmGas.RunAsync(ct);
         }, stoppingToken);
 
         var scraperLoop = RunPeriodicAsync(TimeSpan.FromHours(6), async ct =>

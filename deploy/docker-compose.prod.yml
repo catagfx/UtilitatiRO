@@ -1,0 +1,83 @@
+services:
+  caddy:
+    image: docker.io/library/caddy:2-alpine
+    container_name: utilitati-ro-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Seteaza DOMAIN in deploy/.env (ex: utilitati.exemplu.ro)}
+      ACME_EMAIL: ${ACME_EMAIL:?Seteaza ACME_EMAIL in deploy/.env pentru certificatul HTTPS Let's Encrypt}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    networks:
+      - utilitati_prod
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.prod
+    container_name: utilitati-ro-api
+    restart: unless-stopped
+    expose:
+      - "8787"
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:8787
+      ASPNETCORE_ENVIRONMENT: Production
+      DATABASE_URL: postgres://utilitati:${POSTGRES_PASSWORD:?Seteaza POSTGRES_PASSWORD in deploy/.env}@timescaledb:5432/utilitati_ro
+      REDIS_URL: redis://redis:6379
+      ENTSOE_API_TOKEN: ${ENTSOE_API_TOKEN:-}
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - utilitati_prod
+
+  timescaledb:
+    image: docker.io/timescale/timescaledb:latest-pg16
+    container_name: utilitati-ro-timescaledb
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: utilitati_ro
+      POSTGRES_USER: utilitati
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Seteaza POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ../db/init-timescale.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U utilitati -d utilitati_ro"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - utilitati_prod
+
+  redis:
+    image: docker.io/library/redis:7-alpine
+    container_name: utilitati-ro-redis
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - utilitati_prod
+
+networks:
+  utilitati_prod:
+    driver: bridge
+
+volumes:
+  pg_data:
+  caddy_data:
+  caddy_config:

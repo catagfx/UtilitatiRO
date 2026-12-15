@@ -1,0 +1,35 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+		-Server
+	}
+
+	# Cache agresiv pentru bundle-urile statice cu hash generate de Vite
+	@immutableAssets path /assets/*
+	header @immutableAssets Cache-Control "public, max-age=31536000, immutable"
+
+	# Server-Sent Events (/api/stream) — fără buffering pentru actualizări instant
+	handle /api/stream {
+		reverse_proxy api:8787 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Toate celelalte rute API și aplicația SPA React
+	handle {
+		reverse_proxy api:8787 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}

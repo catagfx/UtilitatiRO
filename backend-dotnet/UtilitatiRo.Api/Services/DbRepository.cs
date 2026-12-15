@@ -315,6 +315,40 @@ public sealed class DbRepository(NpgsqlDataSource dataSource)
         return list;
     }
 
+    public async Task<List<MarketPriceRow>> GetRecentByMarketAsync(string market, int limit, CancellationToken ct)
+    {
+        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        var list = new List<MarketPriceRow>();
+        await using var cmd = new NpgsqlCommand("""
+            SELECT ts, delivery_date, market, interval_index, price_ron_mwh, price_eur_mwh,
+                   volume_mw, buy_volume_mw, sell_volume_mw, source, fetched_at
+            FROM market_price
+            WHERE market = $1
+            ORDER BY delivery_date DESC, ts DESC
+            LIMIT $2
+            """, conn);
+        cmd.Parameters.AddWithValue(market);
+        cmd.Parameters.AddWithValue(limit);
+        await using var rd = await cmd.ExecuteReaderAsync(ct);
+        while (await rd.ReadAsync(ct))
+        {
+            list.Add(new MarketPriceRow(
+                rd.GetFieldValue<DateTimeOffset>(0).ToString("O"),
+                rd.GetString(1),
+                rd.GetString(2),
+                rd.GetInt32(3),
+                rd.GetDouble(4),
+                rd.IsDBNull(5) ? null : rd.GetDouble(5),
+                rd.IsDBNull(6) ? null : rd.GetDouble(6),
+                rd.IsDBNull(7) ? null : rd.GetDouble(7),
+                rd.IsDBNull(8) ? null : rd.GetDouble(8),
+                rd.GetString(9),
+                rd.GetFieldValue<DateTimeOffset>(10).ToString("O")));
+        }
+        list.Reverse();
+        return list;
+    }
+
     public async Task<MarketSummaryRow?> GetMarketSummaryAsync(string deliveryDate, string market, CancellationToken ct)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);

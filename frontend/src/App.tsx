@@ -2,17 +2,31 @@ import { BellRing, SlidersHorizontal, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertsHistoryView } from './components/AlertsHistoryView';
 import { Header } from './components/Header';
+import { HouseCostView } from './components/HouseCostView';
 import { LiveMarketView } from './components/LiveMarketView';
 import { OfferComparatorView } from './components/OfferComparatorView';
 import { SourcesHealthView } from './components/SourcesHealthView';
 import { WaterMapView } from './components/WaterMapView';
 import { useLiveStream } from './hooks/useLiveStream';
-import type { AlertEvent, Currency, PzuResponse, SenResponse, TabId, WaterResponse } from './types/api';
+import type {
+  AlertEvent,
+  Currency,
+  GasWholesaleResponse,
+  PzuResponse,
+  SenResponse,
+  TabId,
+  WaterResponse,
+} from './types/api';
+import { cn } from './utils/cn';
+import { ROMANIA_COUNTIES } from './utils/counties';
+
+const VALID_TABS: TabId[] = ['live', 'offers', 'house', 'water', 'alerts', 'health'];
+const VALID_COUNTY_KEYS = new Set(ROMANIA_COUNTIES.map((c) => c.key));
 
 export function App() {
   const [activeTab, setActiveTab] = useState<TabId>(() => {
-    const t = new URLSearchParams(window.location.search).get('tab');
-    return t === 'offers' || t === 'water' || t === 'alerts' || t === 'health' ? t : 'live';
+    const t = new URLSearchParams(window.location.search).get('tab') as TabId | null;
+    return t && VALID_TABS.includes(t) ? t : 'live';
   });
 
   const [expertMode, setExpertMode] = useState<boolean>(() => {
@@ -29,11 +43,15 @@ export function App() {
   });
 
   const [selectedCounty, setSelectedCounty] = useState<string>(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('judet');
+    if (fromUrl && VALID_COUNTY_KEYS.has(fromUrl)) return fromUrl;
     try {
-      return localStorage.getItem('utilitati_county') || 'Brasov';
+      const saved = localStorage.getItem('utilitati_county');
+      if (saved && VALID_COUNTY_KEYS.has(saved)) return saved;
     } catch {
-      return 'Brasov';
+      // ignore
     }
+    return 'Brasov';
   });
 
   const [presetUtility, setPresetUtility] = useState<'electricitate' | 'gaze'>('electricitate');
@@ -43,6 +61,7 @@ export function App() {
   const [selectedDate, setSelectedDate] = useState<string>('');
 
   const [pzu, setPzu] = useState<PzuResponse | null>(null);
+  const [gasWholesale, setGasWholesale] = useState<GasWholesaleResponse | null>(null);
   const [sen, setSen] = useState<SenResponse | null>(null);
   const [water, setWater] = useState<WaterResponse | null>(null);
   const [events, setEvents] = useState<AlertEvent[]>([]);
@@ -53,6 +72,7 @@ export function App() {
     setActiveTab(tab);
     const url = new URL(window.location.href);
     url.searchParams.set('tab', tab);
+    url.searchParams.set('judet', selectedCounty);
     window.history.replaceState({}, '', url.toString());
   };
 
@@ -75,6 +95,9 @@ export function App() {
     } catch {
       // ignore
     }
+    const url = new URL(window.location.href);
+    url.searchParams.set('judet', county);
+    window.history.replaceState({}, '', url.toString());
   };
 
   const handleNavigate = (tab: TabId, utility?: 'electricitate' | 'gaze') => {
@@ -92,14 +115,18 @@ export function App() {
   }, []);
 
   const loadInitial = useCallback(async () => {
-    const [senRes, alertsRes, waterRes] = await Promise.all([
+    const [senRes, alertsRes, waterRes, gasRes] = await Promise.all([
       fetch('/api/grid/sen').then((r) => r.json() as Promise<SenResponse>),
       fetch('/api/alerts').then((r) => r.json() as Promise<{ events: AlertEvent[] }>),
       fetch('/api/water').then((r) => r.json() as Promise<WaterResponse>),
+      fetch('/api/market/gas')
+        .then((r) => (r.ok ? (r.json() as Promise<GasWholesaleResponse>) : null))
+        .catch(() => null),
     ]);
     setSen(senRes);
     setEvents(alertsRes.events || []);
     setWater(waterRes);
+    if (gasRes) setGasWholesale(gasRes);
   }, []);
 
   useEffect(() => {
@@ -141,6 +168,7 @@ export function App() {
       await Promise.all([
         fetch('/api/collectors/transelectrica-sen/run', { method: 'POST' }),
         fetch('/api/collectors/opcom-pzu/run', { method: 'POST' }),
+        fetch('/api/collectors/brm-gas/run', { method: 'POST' }),
       ]);
       await Promise.all([loadPzu(selectedDate, resolution), loadInitial()]);
     } finally {
@@ -148,11 +176,11 @@ export function App() {
     }
   };
 
-  const fxEurRon = pzu?.fx_eur_ron || 5.3487;
-  const maxWidth = expertMode ? 'max-w-[1400px]' : 'max-w-[1160px]';
+  const fxEurRon = pzu?.fx_eur_ron || gasWholesale?.fx_eur_ron || 5.3487;
+  const maxWidth = expertMode ? 'max-w-[1380px]' : 'max-w-[1120px]';
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-ink">
+    <div className="min-h-dvh flex flex-col bg-canvas text-ink">
       <Header
         activeTab={activeTab}
         onTabChange={handleTabChange}
@@ -171,28 +199,33 @@ export function App() {
       />
 
       {toastAlert && (
-        <div className={`${maxWidth} w-full mx-auto px-4 sm:px-6 pt-4`}>
-          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-ink text-white text-sm">
+        <div
+          role="status"
+          aria-live="polite"
+          className={cn(maxWidth, 'w-full mx-auto px-4 sm:px-6 pt-4')}
+        >
+          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-lg bg-ink text-white text-sm">
             <div className="flex items-center gap-2.5 min-w-0">
-              <BellRing className="w-4 h-4 text-amber-400 shrink-0" />
+              <BellRing className="size-4 text-amber-400 shrink-0" aria-hidden="true" />
               <span className="truncate">{toastAlert.message}</span>
             </div>
             <button
               type="button"
               onClick={() => setToastAlert(null)}
-              className="p-1 text-white/70 hover:text-white cursor-pointer"
+              className="p-1 text-white/75 hover:text-white cursor-pointer"
               aria-label="Închide notificarea"
             >
-              <X className="w-4 h-4" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           </div>
         </div>
       )}
 
-      <main className={`flex-1 ${maxWidth} w-full mx-auto px-4 sm:px-6 py-6`}>
+      <main id="main-content" className={cn('flex-1 w-full mx-auto px-4 sm:px-6 py-6 sm:py-8', maxWidth)}>
         {activeTab === 'live' && (
           <LiveMarketView
             pzu={pzu}
+            gasWholesale={gasWholesale}
             sen={sen}
             water={water}
             selectedCounty={selectedCounty}
@@ -216,6 +249,18 @@ export function App() {
             currency={currency}
             fxEurRon={fxEurRon}
             includeVat={includeVat}
+          />
+        )}
+
+        {activeTab === 'house' && (
+          <HouseCostView
+            selectedCounty={selectedCounty}
+            water={water}
+            expertMode={expertMode}
+            currency={currency}
+            fxEurRon={fxEurRon}
+            includeVat={includeVat}
+            onNavigate={handleNavigate}
           />
         )}
 
@@ -243,27 +288,42 @@ export function App() {
         {activeTab === 'health' && <SourcesHealthView />}
       </main>
 
-      <footer className="border-t border-border bg-surface mt-10">
-        <div className={`${maxWidth} mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted`}>
+      <footer className="border-t border-border bg-surface mt-12 safe-bottom">
+        <div
+          className={cn(
+            maxWidth,
+            'mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-4 text-sm text-ink-muted',
+          )}
+        >
           <div>
-            <strong>UtilitățiRO</strong> — informații publice despre prețurile la curent, gaze și apă în România.
+            <strong className="text-ink" translate="no">UtilitățiRO</strong> — informații publice despre prețurile la
+            curent, gaze și apă în România.
             <span className="block sm:inline sm:ml-2 text-xs text-ink-subtle">
-              Date cu caracter informativ (surse oficiale OPCOM, Transelectrica, ANRE, ANRSC).
+              Surse oficiale: OPCOM, Transelectrica, BRM, TTF, ANRE, ANRSC.
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              handleExpertModeChange(true);
-              handleTabChange('health');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-primary cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Surse oficiale & Date tehnice</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => handleExpertModeChange(!expertMode)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-primary cursor-pointer"
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              <span>{expertMode ? 'Revino la modul simplu' : 'Mod avansat (MWh / EUR / API)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                handleExpertModeChange(true);
+                handleTabChange('health');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="text-xs font-semibold text-ink-muted hover:text-primary cursor-pointer"
+            >
+              Surse & Audit
+            </button>
+          </div>
         </div>
       </footer>
     </div>

@@ -22,6 +22,7 @@ builder.Services.AddSingleton<FxRateCollector>();
 builder.Services.AddSingleton<TranselectricaCollector>();
 builder.Services.AddSingleton<OpcomPzuCollector>();
 builder.Services.AddSingleton<EntsoeCollector>();
+builder.Services.AddSingleton<BrmGasCollector>();
 builder.Services.AddSingleton<SupplierScraperCollector>();
 builder.Services.AddSingleton<CollectorSchedulerHostedService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<CollectorSchedulerHostedService>());
@@ -247,6 +248,85 @@ app.MapGet("/api/market/pzu/history", async (int? days, DbRepository repo, Redis
 });
 
 // =============================================================================
+// 3b. GAZE NATURALE ANGRO — BRM ROMÂNIA SPOT + REPER EUROPEAN TTF
+// =============================================================================
+app.MapGet("/api/market/gas", async (DbRepository repo, RedisCacheService cache, CancellationToken ct) =>
+{
+    var cached = await cache.GetAsync<JsonElement?>("gas:wholesale");
+    if (cached.HasValue) return Results.Ok(cached.Value);
+
+    var fx = await repo.GetFxRateAsync(ct);
+    var brmDa = await repo.GetRecentByMarketAsync("BRM_GAS_DA", 14, ct);
+    var brmWd = await repo.GetRecentByMarketAsync("BRM_GAS_WD", 7, ct);
+    var ttf = await repo.GetRecentByMarketAsync("TTF_GAS_EUR", 14, ct);
+    var snapBrm = await repo.GetLatestSnapshotForSourceAsync("brm-gas-spot", ct);
+
+    var latestDa = brmDa.LastOrDefault();
+    var prevDa = brmDa.Count >= 2 ? brmDa[^2] : null;
+    double? deltaPct = latestDa is not null && prevDa is { PriceRonMwh: > 0 }
+        ? NormalizerService.Round(((latestDa.PriceRonMwh - prevDa.PriceRonMwh) / prevDa.PriceRonMwh) * 100.0, 1)
+        : null;
+
+    var latestWd = brmWd.LastOrDefault();
+    var latestTtf = ttf.LastOrDefault();
+
+    var payload = new
+    {
+        fx_eur_ron = fx,
+        oug_cap_ron_kwh_with_vat = 0.31,
+        latest_brm_da = latestDa is null ? null : new
+        {
+            delivery_date = latestDa.DeliveryDate,
+            price_ron_mwh = latestDa.PriceRonMwh,
+            price_eur_mwh = latestDa.PriceEurMwh ?? NormalizerService.RonToEur(latestDa.PriceRonMwh, fx),
+            price_ron_kwh = NormalizerService.RonMwhToKwh(latestDa.PriceRonMwh),
+            volume_mwh = latestDa.VolumeMw,
+            delta_vs_prev_pct = deltaPct,
+        },
+        latest_brm_wd = latestWd is null ? null : new
+        {
+            delivery_date = latestWd.DeliveryDate,
+            price_ron_mwh = latestWd.PriceRonMwh,
+            price_ron_kwh = NormalizerService.RonMwhToKwh(latestWd.PriceRonMwh),
+            volume_mwh = latestWd.VolumeMw,
+        },
+        latest_ttf = latestTtf is null ? null : new
+        {
+            delivery_date = latestTtf.DeliveryDate,
+            price_eur_mwh = latestTtf.PriceEurMwh,
+            price_ron_mwh = latestTtf.PriceRonMwh,
+            price_ron_kwh = NormalizerService.RonMwhToKwh(latestTtf.PriceRonMwh),
+        },
+        source = new
+        {
+            brm_name = "Bursa Română de Mărfuri (BRM — Piața SPOT Gaze)",
+            brm_url = "https://brm.ro/piata-gaze-naturale/",
+            ttf_name = "ICE Dutch TTF (Reper European Gaze)",
+            content_hash = snapBrm?.ContentHash,
+            fetched_at = snapBrm?.FetchedAt ?? latestDa?.FetchedAt,
+        },
+        history_brm = brmDa.Select(r => new
+        {
+            delivery_date = r.DeliveryDate,
+            price_ron_mwh = r.PriceRonMwh,
+            price_eur_mwh = r.PriceEurMwh,
+            price_ron_kwh = NormalizerService.RonMwhToKwh(r.PriceRonMwh),
+            volume_mwh = r.VolumeMw,
+        }),
+        history_ttf = ttf.Select(r => new
+        {
+            delivery_date = r.DeliveryDate,
+            price_eur_mwh = r.PriceEurMwh,
+            price_ron_mwh = r.PriceRonMwh,
+            price_ron_kwh = NormalizerService.RonMwhToKwh(r.PriceRonMwh),
+        }),
+    };
+
+    await cache.SetAsync("gas:wholesale", payload, TimeSpan.FromMinutes(10));
+    return Results.Ok(payload);
+});
+
+// =============================================================================
 // 4. TRANSELECTRICA SEN LIVE
 // =============================================================================
 app.MapGet("/api/grid/sen", async (DbRepository repo, RedisCacheService cache, CancellationToken ct) =>
@@ -466,6 +546,7 @@ app.MapPost("/api/collectors/{name}/run", async (
     string name,
     OpcomPzuCollector opcom,
     EntsoeCollector entsoe,
+    BrmGasCollector brmGas,
     TranselectricaCollector sen,
     SupplierScraperCollector scraper,
     FxRateCollector fx,
@@ -477,6 +558,7 @@ app.MapPost("/api/collectors/{name}/run", async (
     {
         "opcom-pzu" => await opcom.RunAsync(6, ct),
         "entsoe-ro" => await entsoe.RunAsync(ct),
+        "brm-gas" => await brmGas.RunAsync(ct),
         "transelectrica-sen" => await sen.RunAsync(ct),
         "supplier-scraper" => await scraper.RunAsync(ct),
         "fx-eur-ron" => await fx.RunAsync(ct),

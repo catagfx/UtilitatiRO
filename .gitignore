@@ -6,3 +6,5 @@ backend-dotnet/obj/
 .DS_Store
 *.log
 .env
+deploy/.env
+*.tsbuildinfo

@@ -2,6 +2,7 @@ import * as echarts from 'echarts';
 import { Bell, CheckCircle2, Plus, Send, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AlertEvent, AlertRule, Currency, PzuHistoryItem } from '../types/api';
+import { cn } from '../utils/cn';
 import { convertCurrency, fmtNum, fmtShortDateRo } from '../utils/format';
 
 interface AlertsHistoryViewProps {
@@ -73,6 +74,10 @@ export function AlertsHistoryView({
   const [target, setTarget] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Confirmation dialog before destructive alert deletion (baseline-ui rule)
+  const [pendingDeleteRule, setPendingDeleteRule] = useState<AlertRule | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+
   const chartRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<echarts.ECharts | null>(null);
 
@@ -94,6 +99,17 @@ export function AlertsHistoryView({
     if (liveEvents.length > 0) setEvents(liveEvents);
   }, [liveEvents]);
 
+  // Accessible Escape-key handling and focus for delete AlertDialog
+  useEffect(() => {
+    if (!pendingDeleteRule) return;
+    cancelBtnRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPendingDeleteRule(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingDeleteRule]);
+
   useEffect(() => {
     if (!chartRef.current) return;
     if (!instanceRef.current) instanceRef.current = echarts.init(chartRef.current);
@@ -108,48 +124,54 @@ export function AlertsHistoryView({
 
     chart.setOption(
       {
-        animationDuration: 280,
+        animationDuration: 240,
         grid: { top: 52, right: 24, bottom: 32, left: 60 },
-        tooltip: { trigger: 'axis', backgroundColor: '#FFFFFF', borderColor: '#B8C5D6', borderWidth: 1, textStyle: { color: '#102033', fontSize: 13 } },
-        legend: { top: 0, left: 0, textStyle: { color: '#44576D', fontSize: 13 } },
+        tooltip: {
+          trigger: 'axis',
+          backgroundColor: '#FFFFFF',
+          borderColor: '#B8C2D0',
+          borderWidth: 1,
+          textStyle: { color: '#111827', fontSize: 13 },
+        },
+        legend: { top: 0, left: 0, textStyle: { color: '#4B5563', fontSize: 13 } },
         xAxis: {
           type: 'category',
           data: history.map((d) => fmtShortDateRo(d.delivery_date)),
-          axisLine: { lineStyle: { color: '#DCE4EE' } },
-          axisLabel: { color: '#44576D', fontSize: 12 },
+          axisLine: { lineStyle: { color: '#DDE2E9' } },
+          axisLabel: { color: '#4B5563', fontSize: 12 },
         },
         yAxis: {
           type: 'value',
           name: unit,
           nameGap: 14,
-          nameTextStyle: { color: '#66798F', fontSize: 12 },
-          splitLine: { lineStyle: { color: '#EEF2F7' } },
-          axisLabel: { color: '#44576D', fontSize: 12 },
+          nameTextStyle: { color: '#6B7280', fontSize: 12 },
+          splitLine: { lineStyle: { color: '#EDF0F4' } },
+          axisLabel: { color: '#4B5563', fontSize: 12 },
         },
         series: [
           {
             name: expertMode ? 'ROPEX Peak (vârf)' : 'Ore de vârf (scump)',
             type: 'line',
-            smooth: 0.2,
+            smooth: 0.15,
             data: history.map((d) => conv(d.peak_ron_mwh)),
-            lineStyle: { color: '#DC2626', width: 2.2 },
-            itemStyle: { color: '#DC2626' },
+            lineStyle: { color: '#B91C1C', width: 2 },
+            itemStyle: { color: '#B91C1C' },
           },
           {
             name: expertMode ? 'ROPEX Base (medie zi)' : 'Media zilei',
             type: 'line',
-            smooth: 0.2,
+            smooth: 0.15,
             data: history.map((d) => conv(d.base_ron_mwh)),
-            lineStyle: { color: '#1459E6', width: 3 },
-            itemStyle: { color: '#1459E6' },
+            lineStyle: { color: '#0F52BA', width: 2.8 },
+            itemStyle: { color: '#0F52BA' },
           },
           {
             name: expertMode ? 'ROPEX Off-Peak (gol)' : 'Ore ieftine (noapte)',
             type: 'line',
-            smooth: 0.2,
+            smooth: 0.15,
             data: history.map((d) => conv(d.off_peak_ron_mwh)),
-            lineStyle: { color: '#127A48', width: 2.2, type: 'dashed' },
-            itemStyle: { color: '#127A48' },
+            lineStyle: { color: '#136F42', width: 2, type: 'dashed' },
+            itemStyle: { color: '#136F42' },
           },
         ],
       },
@@ -212,7 +234,10 @@ export function AlertsHistoryView({
     await loadAlerts();
   };
 
-  const deleteRule = async (id: string) => {
+  const confirmDeleteRule = async () => {
+    if (!pendingDeleteRule) return;
+    const id = pendingDeleteRule.id;
+    setPendingDeleteRule(null);
     await fetch(`/api/alerts/${encodeURIComponent(id)}`, { method: 'DELETE' });
     await loadAlerts();
   };
@@ -223,13 +248,19 @@ export function AlertsHistoryView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* 1-Click Friendly Presets */}
-      <section className="bg-surface border border-border rounded-2xl p-6 space-y-4 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+      <section className="bg-surface border border-border rounded-xl p-6 sm:p-8 space-y-5">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Alerte automate de preț</h1>
+          <div className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+            Notificări automate
+          </div>
+          <h1 className="mt-1 text-2xl sm:text-[28px] font-bold tracking-tight text-ink">
+            Alerte automate de preț
+          </h1>
           <p className="text-[15px] text-ink-muted mt-1">
-            Nu trebuie să verifici zilnic site-ul — apasă pe o variantă de mai jos și te anunțăm noi automat.
+            Nu trebuie să verifici zilnic site-ul — apasă pe o variantă de mai jos și te anunțăm automat când prețul
+            atinge pragul ales.
           </p>
         </div>
 
@@ -239,14 +270,14 @@ export function AlertsHistoryView({
               key={p.title}
               type="button"
               onClick={() => addPreset(p.payload)}
-              className="p-4 rounded-xl bg-canvas border border-border hover:border-primary hover:bg-primary-soft/40 text-left transition-colors cursor-pointer flex flex-col justify-between gap-2"
+              className="p-4 rounded-lg bg-canvas border border-border hover:border-primary text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between gap-3"
             >
               <div>
-                <div className="font-bold text-[15px] text-ink">{p.title}</div>
+                <div className="font-bold text-sm text-ink">{p.title}</div>
                 <p className="text-xs text-ink-muted mt-1 leading-relaxed">{p.desc}</p>
               </div>
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-primary">
-                <Plus className="w-3.5 h-3.5" /> Adaugă această alertă
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                <Plus className="size-3.5" aria-hidden="true" /> Adaugă această alertă
               </span>
             </button>
           ))}
@@ -254,97 +285,125 @@ export function AlertsHistoryView({
       </section>
 
       {/* Active Rules + Triggered Log */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 space-y-5">
-          <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 space-y-6">
+          <div className="bg-surface border border-border rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-border">
               <h2 className="text-base font-bold text-ink">Alertele tale active ({rules.length})</h2>
             </div>
             <div className="divide-y divide-border">
-              {rules.map((rule) => (
-                <div key={rule.id} className="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-bold text-[15px] text-ink flex items-center gap-2">
-                      <span className={`w-2.5 h-2.5 rounded-full ${rule.enabled ? 'bg-positive' : 'bg-border-strong'}`} />
-                      <span className="truncate">{getRuleTitle(rule, expertMode)}</span>
-                    </div>
-                    <div className="text-sm text-ink-muted mt-0.5 pl-4">
-                      {describeRulePlain(rule, expertMode)}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => testRule(rule.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-canvas text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5 text-primary" />
-                      Testează
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleRule(rule)}
-                      className="px-3 py-2 rounded-xl border border-border bg-canvas text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer"
-                    >
-                      {rule.enabled ? 'Pauză' : 'Pornește'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteRule(rule.id)}
-                      className="p-2 rounded-xl border border-border text-ink-muted hover:text-negative cursor-pointer"
-                      aria-label="Șterge alerta"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+              {rules.length === 0 ? (
+                <div className="p-6 text-sm text-ink-muted">
+                  Nu ai nicio alertă activă. Alege o variantă rapidă de mai sus sau creează una nouă mai jos.
                 </div>
-              ))}
+              ) : (
+                rules.map((rule) => (
+                  <div key={rule.id} className="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-ink flex items-center gap-2">
+                        <span
+                          className={cn(
+                            'size-2 rounded-full shrink-0',
+                            rule.enabled ? 'bg-positive' : 'bg-border-strong',
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{getRuleTitle(rule, expertMode)}</span>
+                      </div>
+                      <div className="text-xs sm:text-sm text-ink-muted mt-0.5 pl-4">
+                        {describeRulePlain(rule, expertMode)}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => testRule(rule.id)}
+                        className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg border border-border bg-canvas text-xs font-semibold text-ink hover:bg-surface-subtle transition-colors duration-150 cursor-pointer"
+                      >
+                        <Send className="size-3.5 text-primary" aria-hidden="true" />
+                        Testează
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleRule(rule)}
+                        className="min-h-9 px-3 rounded-lg border border-border bg-canvas text-xs font-semibold text-ink-muted hover:text-ink transition-colors duration-150 cursor-pointer"
+                      >
+                        {rule.enabled ? 'Pauză' : 'Pornește'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDeleteRule(rule)}
+                        className="size-9 inline-flex items-center justify-center rounded-lg border border-border text-ink-muted hover:text-negative hover:border-negative/40 transition-colors duration-150 cursor-pointer"
+                        aria-label={`Șterge alerta ${getRuleTitle(rule, expertMode)}`}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
-          {/* Simple Custom Alert Form */}
-          <form onSubmit={handleCreate} className="bg-surface border border-border rounded-2xl p-5 space-y-4 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+          {/* Custom Alert Form */}
+          <form onSubmit={handleCreate} className="bg-surface border border-border rounded-xl p-5 sm:p-6 space-y-4">
             <h3 className="text-base font-bold text-ink">Creează alerta ta</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div className="sm:col-span-2">
-                <label className="block text-ink-muted font-medium mb-1">Numele alertei (opțional)</label>
+                <label htmlFor="alert-name" className="block text-ink-muted font-medium mb-1">
+                  Numele alertei (opțional)
+                </label>
                 <input
+                  id="alert-name"
+                  name="alert_name"
                   type="text"
-                  placeholder="ex: Anunță-mă să pornesc mașina de spălat"
+                  autoComplete="off"
+                  placeholder="ex: Anunță-mă să pornesc mașina de spălat…"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl text-ink"
+                  className="w-full min-h-10 px-3.5 py-2 bg-canvas border border-border-strong rounded-lg text-ink"
                 />
               </div>
               <div>
-                <label className="block text-ink-muted font-medium mb-1">Când prețul curentului</label>
+                <label htmlFor="alert-direction" className="block text-ink-muted font-medium mb-1">
+                  Când prețul curentului
+                </label>
                 <select
+                  id="alert-direction"
+                  name="alert_direction"
                   value={direction}
                   onChange={(e) => setDirection(e.target.value as 'lt' | 'gt')}
-                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl text-ink"
+                  className="w-full min-h-10 px-3.5 py-2 bg-canvas border border-border-strong rounded-lg text-ink cursor-pointer"
                 >
                   <option value="lt">scade sub</option>
                   <option value="gt">trece peste</option>
                 </select>
               </div>
               <div>
-                <label className="block text-ink-muted font-medium mb-1">Valoare (lei / kWh)</label>
+                <label htmlFor="alert-threshold" className="block text-ink-muted font-medium mb-1">
+                  Valoare (lei / kWh)
+                </label>
                 <input
-                  type="number"
-                  step="0.05"
-                  min="0.10"
+                  id="alert-threshold"
+                  name="alert_threshold"
+                  type="text"
+                  inputMode="decimal"
                   required
                   value={thresholdKwh}
                   onChange={(e) => setThresholdKwh(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl font-bold tabular-nums text-ink"
+                  className="w-full min-h-10 px-3.5 py-2 bg-canvas border border-border-strong rounded-lg font-bold tabular-nums text-ink"
                 />
               </div>
               <div>
-                <label className="block text-ink-muted font-medium mb-1">Unde să primești mesajul</label>
+                <label htmlFor="alert-channel" className="block text-ink-muted font-medium mb-1">
+                  Unde să primești mesajul
+                </label>
                 <select
+                  id="alert-channel"
+                  name="alert_channel"
                   value={channel}
                   onChange={(e) => setChannel(e.target.value as AlertRule['channel'])}
-                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl text-ink"
+                  className="w-full min-h-10 px-3.5 py-2 bg-canvas border border-border-strong rounded-lg text-ink cursor-pointer"
                 >
                   <option value="in_app">Direct aici pe site</option>
                   <option value="email">Pe Email</option>
@@ -352,35 +411,40 @@ export function AlertsHistoryView({
                 </select>
               </div>
               <div>
-                <label className="block text-ink-muted font-medium mb-1">Adresă email sau cont (opțional)</label>
+                <label htmlFor="alert-target" className="block text-ink-muted font-medium mb-1">
+                  Adresă email sau cont (opțional)
+                </label>
                 <input
-                  type="text"
+                  id="alert-target"
+                  name="alert_target"
+                  type={channel === 'email' ? 'email' : 'text'}
+                  autoComplete={channel === 'email' ? 'email' : 'off'}
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
                   placeholder="ex: nume@gmail.com"
-                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl text-ink"
+                  className="w-full min-h-10 px-3.5 py-2 bg-canvas border border-border-strong rounded-lg text-ink"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary-hover disabled:opacity-60 transition-colors duration-150 cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
-              Salvează alerta
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+              {submitting ? 'Se salvează…' : 'Salvează alerta'}
             </button>
           </form>
         </div>
 
         {/* Triggered Alert Log */}
-        <div className="lg:col-span-5 bg-surface border border-border rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+        <div className="lg:col-span-5 bg-surface border border-border rounded-xl overflow-hidden">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bell className="w-4 h-4 text-primary" />
+              <Bell className="size-4 text-primary" aria-hidden="true" />
               <h2 className="text-base font-bold text-ink">Anunțuri primite</h2>
             </div>
-            <span className="text-xs font-semibold text-ink-muted">{events.length} mesaje</span>
+            <span className="text-xs font-semibold text-ink-muted tabular-nums">{events.length} mesaje</span>
           </div>
           <div className="divide-y divide-border max-h-[460px] overflow-y-auto text-sm">
             {events.length === 0 ? (
@@ -391,9 +455,9 @@ export function AlertsHistoryView({
             ) : (
               events.map((ev) => (
                 <div key={ev.id} className="p-4 space-y-1">
-                  <div className="font-bold text-ink">{ev.rule_name}</div>
+                  <div className="font-semibold text-ink">{ev.rule_name}</div>
                   <p className="text-ink-muted text-xs leading-relaxed">{ev.message}</p>
-                  <div className="text-[11px] text-ink-subtle">
+                  <div className="text-[11px] text-ink-subtle tabular-nums">
                     {new Date(ev.triggered_at).toLocaleString('ro-RO')}
                   </div>
                 </div>
@@ -404,10 +468,10 @@ export function AlertsHistoryView({
       </section>
 
       {/* 7-Day Price Trend */}
-      <section className="bg-surface border border-border rounded-2xl p-6 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+      <section className="bg-surface border border-border rounded-xl p-6">
         <div className="mb-3">
           <h2 className="text-lg font-bold text-ink">
-            Cum a evoluat prețul curentului în ultimele {history.length || 5} zile
+            Evoluția prețului curentului în ultimele {history.length || 5} zile
           </h2>
           <p className="text-sm text-ink-muted">
             Vezi dintr-o privire dacă prețul curentului pe bursă a scăzut sau a crescut zilele acestea.
@@ -415,6 +479,52 @@ export function AlertsHistoryView({
         </div>
         <div ref={chartRef} className="w-full h-[270px]" />
       </section>
+
+      {/* Accessible Confirmation AlertDialog before deleting a rule */}
+      {pendingDeleteRule && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 overscroll-contain"
+          role="presentation"
+          onClick={() => setPendingDeleteRule(null)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-alert-title"
+            aria-describedby="delete-alert-desc"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-surface border border-border rounded-xl p-6 space-y-4 shadow-lg"
+          >
+            <div className="space-y-1.5">
+              <h2 id="delete-alert-title" className="text-lg font-bold text-ink">
+                Ștergi această alertă?
+              </h2>
+              <p id="delete-alert-desc" className="text-sm text-ink-muted">
+                Vei opri definitiv notificările pentru{' '}
+                <strong className="text-ink">„{getRuleTitle(pendingDeleteRule, expertMode)}”</strong>. O poți recrea
+                oricând din listă.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                ref={cancelBtnRef}
+                type="button"
+                onClick={() => setPendingDeleteRule(null)}
+                className="min-h-10 px-4 py-2 rounded-lg border border-border bg-surface text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors duration-150 cursor-pointer"
+              >
+                Anulează
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteRule}
+                className="min-h-10 px-4 py-2 rounded-lg bg-negative text-white text-sm font-semibold hover:bg-negative/90 transition-colors duration-150 cursor-pointer"
+              >
+                Șterge alerta
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
