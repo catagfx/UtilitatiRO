@@ -8,3 +8,11 @@ backend-dotnet/obj/
 .env
 deploy/.env
 *.tsbuildinfo
+*.jks
+*.keystore
+android-builds/
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/capacitor-cordova-android-plugins/build/
+frontend/android/local.properties

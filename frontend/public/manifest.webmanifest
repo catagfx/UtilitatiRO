@@ -2,14 +2,14 @@
   "name": "UtilitățiRO — Prețuri Curent, Gaze și Apă",
   "short_name": "UtilitățiRO",
   "description": "Prețuri live la curent, gaze naturale și apă în România, pe înțelesul tuturor.",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#FFFFFF",
   "lang": "ro",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

@@ -2,6 +2,7 @@ import { CheckCircle2, Database, ExternalLink, FileCode2, Play, ShieldAlert } fr
 import { useEffect, useState } from 'react';
 import type { HealthResponse, RawSnapshotSummary } from '../types/api';
 import { cn } from '../utils/cn';
+import { apiUrl } from '../utils/api';
 import { fmtInt, shortHash } from '../utils/format';
 
 export function SourcesHealthView() {
@@ -12,8 +13,8 @@ export function SourcesHealthView() {
 
   const loadData = async () => {
     const [h, s] = await Promise.all([
-      fetch('/health').then((r) => r.json() as Promise<HealthResponse>),
-      fetch('/api/snapshots?limit=16').then((r) => r.json() as Promise<{ items: RawSnapshotSummary[] }>),
+      fetch(apiUrl('/health')).then((r) => r.json() as Promise<HealthResponse>),
+      fetch(apiUrl('/api/snapshots?limit=16')).then((r) => r.json() as Promise<{ items: RawSnapshotSummary[] }>),
     ]);
     setHealth(h);
     setSnapshots(s.items || []);
@@ -26,7 +27,7 @@ export function SourcesHealthView() {
   const runCollector = async (name: string) => {
     setRunningCollector(name);
     try {
-      await fetch(`/api/collectors/${encodeURIComponent(name)}/run`, { method: 'POST' });
+      await fetch(apiUrl(`/api/collectors/${encodeURIComponent(name)}/run`), { method: 'POST' });
       await loadData();
     } finally {
       setRunningCollector(null);
@@ -34,7 +35,7 @@ export function SourcesHealthView() {
   };
 
   const inspectSnapshot = async (id: number) => {
-    const detail = await fetch(`/api/snapshots/${id}`).then((r) => r.json());
+    const detail = await fetch(apiUrl(`/api/snapshots/${id}`)).then((r) => r.json());
     setActiveSnap(detail);
   };
 
@@ -82,7 +83,7 @@ export function SourcesHealthView() {
             <div>
               <div className="text-xs text-ink-muted">Specificație API</div>
               <a
-                href="/api/openapi.json"
+                href={apiUrl('/api/openapi.json')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
@@ -92,7 +93,7 @@ export function SourcesHealthView() {
               </a>
             </div>
             <a
-              href="/health"
+              href={apiUrl('/health')}
               target="_blank"
               rel="noopener noreferrer"
               className="px-2.5 py-1 rounded-md bg-canvas border border-border font-mono text-[11px] text-ink hover:bg-surface-subtle transition-colors duration-150"

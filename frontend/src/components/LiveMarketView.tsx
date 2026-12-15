@@ -16,6 +16,7 @@ import type {
   WaterResponse,
 } from '../types/api';
 import { cn } from '../utils/cn';
+import { apiUrl } from '../utils/api';
 import { getCountyLabel, getZoneForCounty } from '../utils/counties';
 import {
   convertCurrency,
@@ -101,10 +102,10 @@ export function LiveMarketView({
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      fetch(`/api/offers?utility=electricitate&client_type=casnic&zone=${zoneId}&consumption=220&include_vat=true`).then(
+      fetch(apiUrl(`/api/offers?utility=electricitate&client_type=casnic&zone=${zoneId}&consumption=220&include_vat=true`)).then(
         (r) => r.json() as Promise<OffersResponse>,
       ),
-      fetch(`/api/offers?utility=gaze&client_type=casnic&zone=${zoneId}&consumption=1200&include_vat=true`).then(
+      fetch(apiUrl(`/api/offers?utility=gaze&client_type=casnic&zone=${zoneId}&consumption=1200&include_vat=true`)).then(
         (r) => r.json() as Promise<OffersResponse>,
       ),
     ]).then(([elec, gas]) => {

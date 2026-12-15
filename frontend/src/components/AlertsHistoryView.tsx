@@ -3,6 +3,7 @@ import { Bell, CheckCircle2, Plus, Send, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AlertEvent, AlertRule, Currency, PzuHistoryItem } from '../types/api';
 import { cn } from '../utils/cn';
+import { apiUrl } from '../utils/api';
 import { convertCurrency, fmtNum, fmtShortDateRo } from '../utils/format';
 
 interface AlertsHistoryViewProps {
@@ -82,14 +83,14 @@ export function AlertsHistoryView({
   const instanceRef = useRef<echarts.ECharts | null>(null);
 
   const loadAlerts = async () => {
-    const res = await fetch('/api/alerts').then((r) => r.json());
+    const res = await fetch(apiUrl('/api/alerts')).then((r) => r.json());
     setRules(res.rules || []);
     setEvents(res.events || []);
     onEventsSynced(res.events || []);
   };
 
   useEffect(() => {
-    fetch('/api/market/pzu/history?days=7')
+    fetch(apiUrl('/api/market/pzu/history?days=7'))
       .then((r) => r.json())
       .then((d) => setHistory(d.items || []));
     loadAlerts();
@@ -191,7 +192,7 @@ export function AlertsHistoryView({
   }, []);
 
   const addPreset = async (payload: (typeof SIMPLE_PRESETS)[number]['payload']) => {
-    await fetch('/api/alerts', {
+    await fetch(apiUrl('/api/alerts'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -206,7 +207,7 @@ export function AlertsHistoryView({
     setSubmitting(true);
     try {
       const label = name.trim() || `Curent ${direction === 'lt' ? 'sub' : 'peste'} ${fmtNum(kwhVal, 2)} lei/kWh`;
-      await fetch('/api/alerts', {
+      await fetch(apiUrl('/api/alerts'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -226,7 +227,7 @@ export function AlertsHistoryView({
   };
 
   const toggleRule = async (rule: AlertRule) => {
-    await fetch(`/api/alerts/${encodeURIComponent(rule.id)}`, {
+    await fetch(apiUrl(`/api/alerts/${encodeURIComponent(rule.id)}`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: !rule.enabled }),
@@ -238,12 +239,12 @@ export function AlertsHistoryView({
     if (!pendingDeleteRule) return;
     const id = pendingDeleteRule.id;
     setPendingDeleteRule(null);
-    await fetch(`/api/alerts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await fetch(apiUrl(`/api/alerts/${encodeURIComponent(id)}`), { method: 'DELETE' });
     await loadAlerts();
   };
 
   const testRule = async (id: string) => {
-    await fetch(`/api/alerts/${encodeURIComponent(id)}/test`, { method: 'POST' });
+    await fetch(apiUrl(`/api/alerts/${encodeURIComponent(id)}/test`), { method: 'POST' });
     await loadAlerts();
   };
 

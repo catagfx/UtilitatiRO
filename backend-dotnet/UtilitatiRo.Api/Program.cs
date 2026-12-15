@@ -8,6 +8,13 @@ using UtilitatiRo.Api.Workers;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Suport nativ Render / Railway / Fly.io (variabila PORT) când ASPNETCORE_URLS nu este setat explicit
+if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
+{
+    var port = Environment.GetEnvironmentVariable("PORT") ?? "8787";
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
 var connStr = builder.Configuration.GetConnectionString("TimescaleDb")
     ?? builder.Configuration["DATABASE_URL"]
     ?? "Host=localhost;Port=5432;Database=utilitati_ro;Username=utilitati;Password=utilitati_dev_pass";
@@ -57,36 +64,53 @@ if (Directory.Exists(staticDir))
 // =============================================================================
 app.MapGet("/health", async (DbRepository repo, RedisCacheService cache, SseBroadcaster sse, CancellationToken ct) =>
 {
-    var collectors = await repo.GetCollectorRunsAsync(ct);
-    var counts = await repo.GetTableCountsAsync(ct);
-    var fx = await repo.GetFxRateAsync(ct);
-    var fxDate = await repo.GetMetaAsync("fx_eur_ron_date", ct);
-    var entsoeMode = await repo.GetMetaAsync("entsoe_mode", ct);
-
-    var status = collectors.Any(c => c.Status == "error") ? "degraded"
-               : collectors.Any(c => c.Status == "degraded") ? "degraded"
-               : "ok";
-
-    return Results.Ok(new
+    try
     {
-        status,
-        runtime = "ASP.NET Core 9 (.NET 9.0)",
-        uptime_seconds = (long)(DateTimeOffset.UtcNow - startedAt).TotalSeconds,
-        sse_clients = sse.ClientCount,
-        fx_eur_ron = fx,
-        fx_date = fxDate,
-        entsoe_mode = entsoeMode ?? "ENTSO-E BZN RO (via Energy-Charts)",
-        database_engine = "PostgreSQL 16 + TimescaleDB (hypertables: market_price, sen_telemetry)",
-        redis = new
+        var collectors = await repo.GetCollectorRunsAsync(ct);
+        var counts = await repo.GetTableCountsAsync(ct);
+        var fx = await repo.GetFxRateAsync(ct);
+        var fxDate = await repo.GetMetaAsync("fx_eur_ron_date", ct);
+        var entsoeMode = await repo.GetMetaAsync("entsoe_mode", ct);
+
+        var status = collectors.Any(c => c.Status == "error") ? "degraded"
+                   : collectors.Any(c => c.Status == "degraded") ? "degraded"
+                   : "ok";
+
+        return Results.Ok(new
         {
-            connected = cache.IsConnected,
-            hits = cache.Hits,
-            misses = cache.Misses,
-        },
-        counts,
-        collectors,
-        timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    });
+            status,
+            runtime = "ASP.NET Core 9 (.NET 9.0)",
+            uptime_seconds = (long)(DateTimeOffset.UtcNow - startedAt).TotalSeconds,
+            sse_clients = sse.ClientCount,
+            fx_eur_ron = fx,
+            fx_date = fxDate,
+            entsoe_mode = entsoeMode ?? "ENTSO-E BZN RO (via Energy-Charts)",
+            database_engine = repo.IsTimescaleActive
+                ? "PostgreSQL 16 + TimescaleDB (hypertables: market_price, sen_telemetry)"
+                : "PostgreSQL 16 (cloud managed mode)",
+            redis = new
+            {
+                connected = cache.IsConnected,
+                hits = cache.Hits,
+                misses = cache.Misses,
+            },
+            counts,
+            collectors,
+            timestamp = DateTimeOffset.UtcNow.ToString("O"),
+        });
+    }
+    catch (Exception ex)
+    {
+        return Results.Ok(new
+        {
+            status = "starting",
+            runtime = "ASP.NET Core 9 (.NET 9.0)",
+            uptime_seconds = (long)(DateTimeOffset.UtcNow - startedAt).TotalSeconds,
+            message = "Baza de date se inițializează...",
+            detail = ex.Message,
+            timestamp = DateTimeOffset.UtcNow.ToString("O"),
+        });
+    }
 });
 
 // =============================================================================
@@ -581,6 +605,7 @@ static string NormalizePgConnectionString(string raw)
     }
     var uri = new Uri(raw);
     var userInfo = uri.UserInfo.Split(':', 2);
+    var isLocal = uri.Host is "localhost" or "127.0.0.1" or "timescaledb";
     var b = new NpgsqlConnectionStringBuilder
     {
         Host = uri.Host,
@@ -588,7 +613,21 @@ static string NormalizePgConnectionString(string raw)
         Database = uri.AbsolutePath.TrimStart('/'),
         Username = Uri.UnescapeDataString(userInfo[0]),
         Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "",
+        SslMode = isLocal ? SslMode.Disable : SslMode.Prefer,
         Pooling = true,
     };
+
+    if (!string.IsNullOrWhiteSpace(uri.Query))
+    {
+        foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = pair.Split('=', 2);
+            if (kv.Length == 2 && kv[0].Equals("sslmode", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Enum.TryParse<SslMode>(kv[1], ignoreCase: true, out var parsedMode))
+                    b.SslMode = parsedMode;
+            }
+        }
+    }
     return b.ConnectionString;
 }

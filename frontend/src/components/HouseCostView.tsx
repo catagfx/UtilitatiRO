@@ -14,6 +14,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import type { Currency, OffersResponse, TabId, WaterResponse } from '../types/api';
 import { cn } from '../utils/cn';
+import { apiUrl } from '../utils/api';
 import { getCountyLabel, getZoneForCounty } from '../utils/counties';
 import { convertCurrency, fmtInt, fmtNum } from '../utils/format';
 import { getPublicShareLink } from '../utils/share';
@@ -159,9 +160,9 @@ export function HouseCostView({
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    const elecUrl = `/api/offers?utility=electricitate&client_type=casnic&zone=${zoneId}&consumption=${Math.max(10, elecKwh)}&include_vat=${effectiveVat}`;
+    const elecUrl = apiUrl(`/api/offers?utility=electricitate&client_type=casnic&zone=${zoneId}&consumption=${Math.max(10, elecKwh)}&include_vat=${effectiveVat}`);
     const gasQueryKwh = Math.max(50, gasKwh || 150);
-    const gasUrl = `/api/offers?utility=gaze&client_type=casnic&zone=${zoneId}&consumption=${gasQueryKwh}&include_vat=${effectiveVat}`;
+    const gasUrl = apiUrl(`/api/offers?utility=gaze&client_type=casnic&zone=${zoneId}&consumption=${gasQueryKwh}&include_vat=${effectiveVat}`);
 
     Promise.all([
       fetch(elecUrl).then((r) => r.json() as Promise<OffersResponse>),

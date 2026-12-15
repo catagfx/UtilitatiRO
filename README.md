@@ -51,6 +51,28 @@ flowchart TD
 # OpenAPI 3.1:  http://127.0.0.1:8787/api/openapi.json
 ```
 
+## Hosting GRATUIT (fără domeniu personal): GitHub Pages + Render
+
+1. **Backend gratuit pe Render (ASP.NET Core 9 + PostgreSQL 16):**
+   - Deschide link-ul de Blueprint (folosește automat [render.yaml](render.yaml)):
+     `https://dashboard.render.com/blueprint/new?repo=https://github.com/catagfx/UtilitatiRO`
+   - Apasă **Apply** — Render creează automat baza de date `utilitati-ro-db` și API-ul `https://utilitati-ro-api.onrender.com` (schema PostgreSQL se creează automat la pornire).
+2. **Frontend gratuit pe GitHub Pages (`https://catagfx.github.io/UtilitatiRO/`):**
+   - Repo-ul trebuie să fie **Public** (pe planul gratuit GitHub) și în *Settings → Pages → Source* alegi **GitHub Actions**.
+   - Workflow-ul `.github/workflows/deploy-pages.yml` publică automat frontend-ul la fiecare push pe `main`.
+   - Dacă API-ul tău Render are alt URL, setează variabila `VITE_API_BASE_URL` în *Settings → Secrets and variables → Actions → Variables* (sau testează rapid cu `?api=https://url-ul-tau.onrender.com`).
+
+## Aplicație Android (`.apk` testare + `.aab` Google Play Store)
+
+Proiectul include configurația nativă **Capacitor Android** (`ro.utilitati.app`) și workflow-ul automat `.github/workflows/build-android.yml` care produce ambele fișiere:
+- `UtilitatiRO-test-debug.apk` — instalabil direct pe telefon pentru testare.
+- `UtilitatiRO-playstore-release.aab` — Android App Bundle pentru Google Play Console.
+
+Pentru semnarea `.aab` cu cheia ta de Google Play:
+```bash
+./scripts/generate-android-keystore.sh
+```
+
 ## Deploy public cu domeniu propriu și HTTPS automat (VPS — Hetzner / DigitalOcean / Contabo)
 
 Proiectul include un kit complet de producție în directorul `deploy/` cu **Caddy 2** (emitere și reînnoire automată de certificate SSL Let's Encrypt, HTTP/3, suport SSE fără buffering) și rețea internă izolată pentru TimescaleDB și Redis.

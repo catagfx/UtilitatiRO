@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">UtilitățiRO</string>
+    <string name="title_activity_main">UtilitățiRO</string>
+    <string name="package_name">ro.utilitati.app</string>
+    <string name="custom_url_scheme">ro.utilitati.app</string>
+</resources>

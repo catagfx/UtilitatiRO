@@ -21,7 +21,7 @@ RUN dotnet publish UtilitatiRo.Api/UtilitatiRo.Api.csproj -c Release -o /app/pub
 # Stage 3: Minimal production runtime
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
 WORKDIR /app
-ENV ASPNETCORE_URLS=http://0.0.0.0:8787
+ENV PORT=8787
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV DATA_DIR=/app/data
 ENV FRONTEND_DIST=/app/frontend/dist

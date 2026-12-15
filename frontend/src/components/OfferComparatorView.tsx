@@ -17,6 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Currency, OfferItem, OffersResponse } from '../types/api';
 import { cn } from '../utils/cn';
+import { apiUrl } from '../utils/api';
 import { getCountyLabel, getZoneForCounty } from '../utils/counties';
 import { convertCurrency, fmtInt, fmtNum, fmtShortDateRo, shortHash } from '../utils/format';
 import { getPublicShareLink } from '../utils/share';
@@ -246,7 +247,7 @@ export function OfferComparatorView({
       include_vat: String(effectiveVat),
     });
 
-    fetch(`/api/offers?${qs}`)
+    fetch(apiUrl(`/api/offers?${qs}`))
       .then((r) => r.json())
       .then((res: OffersResponse) => {
         if (!cancelled) setData(res);

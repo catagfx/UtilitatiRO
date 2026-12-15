@@ -4,6 +4,7 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Currency, WaterOperator, WaterResponse } from '../types/api';
 import { cn } from '../utils/cn';
+import { apiUrl } from '../utils/api';
 import { getCountyLabel } from '../utils/counties';
 import { convertCurrency, fmtNum, fmtShortDateRo, shortHash } from '../utils/format';
 import { getPublicShareLink } from '../utils/share';
@@ -110,8 +111,8 @@ export function WaterMapView({
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/water').then((r) => r.json() as Promise<WaterResponse>),
-      fetch('/api/water/geojson').then((r) => r.json() as Promise<GeoCollection>),
+      fetch(apiUrl('/api/water')).then((r) => r.json() as Promise<WaterResponse>),
+      fetch(apiUrl('/api/water/geojson')).then((r) => r.json() as Promise<GeoCollection>),
     ]).then(([w, geo]) => {
       setWaterData(w);
       setGeoRaw(geo);

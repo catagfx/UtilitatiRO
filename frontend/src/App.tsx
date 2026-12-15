@@ -19,6 +19,7 @@ import type {
   WaterResponse,
 } from './types/api';
 import { cn } from './utils/cn';
+import { apiUrl, getApiBaseUrl } from './utils/api';
 import { ROMANIA_COUNTIES } from './utils/counties';
 import { loadSavedProfile, saveProfile, type UserUtilityProfile } from './utils/profile';
 
@@ -80,6 +81,7 @@ export function App() {
   const [events, setEvents] = useState<AlertEvent[]>([]);
   const [toastAlert, setToastAlert] = useState<AlertEvent | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [apiWakingUp, setApiWakingUp] = useState(false);
 
   const handleTabChange = (tab: TabId) => {
     setActiveTab(tab);
@@ -141,26 +143,38 @@ export function App() {
   };
 
   const loadPzu = useCallback(async (date: string, res: '15m' | '60m') => {
-    const qs = new URLSearchParams({ resolution: res });
-    if (date) qs.set('date', date);
-    const data = (await fetch(`/api/market/pzu?${qs}`).then((r) => r.json())) as PzuResponse;
-    setPzu(data);
-    if (!date && data.delivery_date) setSelectedDate(data.delivery_date);
+    try {
+      const qs = new URLSearchParams({ resolution: res });
+      if (date) qs.set('date', date);
+      const r = await fetch(apiUrl(`/api/market/pzu?${qs}`));
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = (await r.json()) as PzuResponse;
+      setPzu(data);
+      setApiWakingUp(false);
+      if (!date && data.delivery_date) setSelectedDate(data.delivery_date);
+    } catch {
+      setApiWakingUp(true);
+    }
   }, []);
 
   const loadInitial = useCallback(async () => {
-    const [senRes, alertsRes, waterRes, gasRes] = await Promise.all([
-      fetch('/api/grid/sen').then((r) => r.json() as Promise<SenResponse>),
-      fetch('/api/alerts').then((r) => r.json() as Promise<{ events: AlertEvent[] }>),
-      fetch('/api/water').then((r) => r.json() as Promise<WaterResponse>),
-      fetch('/api/market/gas')
-        .then((r) => (r.ok ? (r.json() as Promise<GasWholesaleResponse>) : null))
-        .catch(() => null),
-    ]);
-    setSen(senRes);
-    setEvents(alertsRes.events || []);
-    setWater(waterRes);
-    if (gasRes) setGasWholesale(gasRes);
+    try {
+      const [senRes, alertsRes, waterRes, gasRes] = await Promise.all([
+        fetch(apiUrl('/api/grid/sen')).then((r) => r.json() as Promise<SenResponse>),
+        fetch(apiUrl('/api/alerts')).then((r) => r.json() as Promise<{ events: AlertEvent[] }>),
+        fetch(apiUrl('/api/water')).then((r) => r.json() as Promise<WaterResponse>),
+        fetch(apiUrl('/api/market/gas'))
+          .then((r) => (r.ok ? (r.json() as Promise<GasWholesaleResponse>) : null))
+          .catch(() => null),
+      ]);
+      setSen(senRes);
+      setEvents(alertsRes.events || []);
+      setWater(waterRes);
+      if (gasRes) setGasWholesale(gasRes);
+      setApiWakingUp(false);
+    } catch {
+      setApiWakingUp(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -200,9 +214,9 @@ export function App() {
     setRefreshing(true);
     try {
       await Promise.all([
-        fetch('/api/collectors/transelectrica-sen/run', { method: 'POST' }),
-        fetch('/api/collectors/opcom-pzu/run', { method: 'POST' }),
-        fetch('/api/collectors/brm-gas/run', { method: 'POST' }),
+        fetch(apiUrl('/api/collectors/transelectrica-sen/run'), { method: 'POST' }),
+        fetch(apiUrl('/api/collectors/opcom-pzu/run'), { method: 'POST' }),
+        fetch(apiUrl('/api/collectors/brm-gas/run'), { method: 'POST' }),
       ]);
       await Promise.all([loadPzu(selectedDate, resolution), loadInitial()]);
     } finally {
@@ -233,6 +247,33 @@ export function App() {
         fxEurRon={fxEurRon}
         alertCount={events.length}
       />
+
+      {apiWakingUp && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={cn(maxWidth, 'w-full mx-auto px-4 sm:px-6 pt-4')}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg bg-warning-soft border border-warning/30 text-sm text-ink">
+            <div className="min-w-0">
+              <strong className="text-warning">Serverul de date se pornește…</strong>{' '}
+              <span className="text-ink-muted">
+                Pe planul gratuit Render prima pornire durează 20–40 secunde ({getApiBaseUrl() || 'API local'}).
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                loadInitial();
+                loadPzu(selectedDate, resolution);
+              }}
+              className="min-h-9 px-3.5 py-1.5 rounded-lg bg-surface border border-border-strong text-xs font-semibold text-ink hover:bg-canvas cursor-pointer shrink-0"
+            >
+              Reîncearcă acum
+            </button>
+          </div>
+        </div>
+      )}
 
       {toastAlert && (
         <div

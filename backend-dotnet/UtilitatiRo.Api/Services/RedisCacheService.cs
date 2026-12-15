@@ -25,12 +25,41 @@ public sealed class RedisCacheService : IDisposable
 
         try
         {
-            var normalized = connStr.Replace("redis://", "", StringComparison.OrdinalIgnoreCase);
-            var options = ConfigurationOptions.Parse(normalized);
-            options.AbortOnConnectFail = false;
-            options.ConnectTimeout = 3000;
+            ConfigurationOptions options;
+            if (connStr.StartsWith("redis://", StringComparison.OrdinalIgnoreCase) ||
+                connStr.StartsWith("rediss://", StringComparison.OrdinalIgnoreCase))
+            {
+                var uri = new Uri(connStr);
+                options = new ConfigurationOptions
+                {
+                    AbortOnConnectFail = false,
+                    ConnectTimeout = 3000,
+                    Ssl = uri.Scheme.Equals("rediss", StringComparison.OrdinalIgnoreCase),
+                };
+                options.EndPoints.Add(uri.Host, uri.Port > 0 ? uri.Port : 6379);
+                if (!string.IsNullOrEmpty(uri.UserInfo))
+                {
+                    var parts = uri.UserInfo.Split(':', 2);
+                    if (parts.Length == 2)
+                    {
+                        if (!string.IsNullOrEmpty(parts[0])) options.User = Uri.UnescapeDataString(parts[0]);
+                        options.Password = Uri.UnescapeDataString(parts[1]);
+                    }
+                    else
+                    {
+                        options.Password = Uri.UnescapeDataString(parts[0]);
+                    }
+                }
+            }
+            else
+            {
+                options = ConfigurationOptions.Parse(connStr);
+                options.AbortOnConnectFail = false;
+                options.ConnectTimeout = 3000;
+            }
+
             _mux = ConnectionMultiplexer.Connect(options);
-            _logger.LogInformation("Redis cache conectat la {Endpoint}", normalized);
+            _logger.LogInformation("Redis cache configurat ({Endpoints})", string.Join(',', options.EndPoints));
         }
         catch (Exception ex)
         {

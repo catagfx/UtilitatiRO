@@ -1,0 +1,29 @@
+# Render Blueprint — Deploy 1-click gratuit pentru backend-ul UtilitățiRO (ASP.NET Core 9 + PostgreSQL 16)
+# Deschide în browser:
+#   https://dashboard.render.com/blueprint/new?repo=https://github.com/catagfx/UtilitatiRO
+
+databases:
+  - name: utilitati-ro-db
+    databaseName: utilitati_ro
+    user: utilitati
+    plan: free
+    region: frankfurt
+
+services:
+  - type: web
+    name: utilitati-ro-api
+    runtime: docker
+    dockerfilePath: ./deploy/Dockerfile.prod
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: utilitati-ro-db
+          property: connectionString
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ENTSOE_API_TOKEN
+        sync: false

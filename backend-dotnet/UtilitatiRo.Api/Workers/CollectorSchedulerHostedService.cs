@@ -17,17 +17,17 @@ public sealed class CollectorSchedulerHostedService(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Așteptăm până PostgreSQL/TimescaleDB este gata (maxim 30s la pornirea containerelor)
+        // Așteptăm până PostgreSQL/TimescaleDB este gata și asigurăm schema (compatibil Render/Neon gol)
         for (var attempt = 1; attempt <= 15 && !stoppingToken.IsCancellationRequested; attempt++)
         {
             try
             {
-                await repo.GetTableCountsAsync(stoppingToken);
+                await repo.EnsureSchemaAsync(logger, stoppingToken);
                 break;
             }
-            catch
+            catch (Exception ex)
             {
-                logger.LogInformation("Aștept conexiunea TimescaleDB (încercarea {Attempt}/15)...", attempt);
+                logger.LogInformation("Aștept conexiunea PostgreSQL (încercarea {Attempt}/15): {Msg}", attempt, ex.Message);
                 await Task.Delay(2000, stoppingToken);
             }
         }

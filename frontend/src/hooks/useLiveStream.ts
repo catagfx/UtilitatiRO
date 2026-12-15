@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AlertEvent, PzuResponse, SenResponse } from '../types/api';
+import { apiUrl } from '../utils/api';
 
 interface UseLiveStreamOptions {
   onSenUpdate: (data: SenResponse) => void;
@@ -12,7 +13,7 @@ export function useLiveStream({ onSenUpdate, onPzuUpdate, onAlert }: UseLiveStre
   const [lastEventAt, setLastEventAt] = useState<string | null>(null);
 
   useEffect(() => {
-    const es = new EventSource('/api/stream');
+    const es = new EventSource(apiUrl('/api/stream'));
 
     es.addEventListener('connected', () => {
       setConnected(true);
