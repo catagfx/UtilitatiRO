@@ -40,7 +40,7 @@
 
 @layer base {
   html {
-    background-color: var(--color-canvas);
+    background-color: var(--color-surface);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 16px;
@@ -57,8 +57,9 @@
 
   body {
     min-height: 100dvh;
-    background-color: var(--color-canvas);
+    background-color: var(--color-surface);
     color: var(--color-ink);
+    margin: 0;
   }
 
   button,
@@ -90,11 +91,11 @@
 }
 
 .safe-top {
-  padding-top: env(safe-area-inset-top);
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .maplibregl-popup-content {
