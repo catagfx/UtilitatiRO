@@ -60,7 +60,7 @@ Proiectul include un kit complet de producție în directorul `deploy/` cu **Cad
    - Deschide porturile **80/tcp** și **443/tcp** (opțional `443/udp`) pe firewall-ul VPS-ului.
 2. **Pe serverul VPS** (Ubuntu / Debian / Fedora cu Docker instalat):
    ```bash
-   git clone <URL-REPO> utilitati-ro-live
+   git clone https://github.com/catagfx/UtilitatiRO.git utilitati-ro-live
    cd utilitati-ro-live
    cp deploy/.env.example deploy/.env
    nano deploy/.env   # setează DOMAIN, ACME_EMAIL și o parolă puternică POSTGRES_PASSWORD
