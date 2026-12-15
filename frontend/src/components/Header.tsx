@@ -10,6 +10,7 @@ import {
   UserCog,
   Zap,
 } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Currency, TabId } from '../types/api';
 import { cn } from '../utils/cn';
 import { ROMANIA_COUNTIES } from '../utils/counties';
@@ -66,9 +67,29 @@ export function Header({
   }
 
   const containerWidth = expertMode ? 'max-w-[1380px]' : 'max-w-[1120px]';
+  const headerRef = useRef<HTMLElement | null>(null);
+  const [headerHeight, setHeaderHeight] = useState<number>(112);
+
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const syncHeight = () => setHeaderHeight(Math.ceil(el.getBoundingClientRect().height));
+    syncHeight();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(syncHeight);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', syncHeight);
+    return () => window.removeEventListener('resize', syncHeight);
+  }, [expertMode]);
 
   return (
-    <header className="sticky top-0 z-30 bg-surface border-b border-border safe-top">
+    <>
+      <header
+        ref={headerRef}
+        className="fixed top-0 inset-x-0 z-30 bg-surface border-b border-border safe-top"
+      >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded-lg"
@@ -247,6 +268,8 @@ export function Header({
           })}
         </nav>
       </div>
-    </header>
+      </header>
+      <div aria-hidden="true" style={{ height: headerHeight }} className="shrink-0" />
+    </>
   );
 }
