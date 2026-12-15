@@ -1,13 +1,17 @@
-import { Droplets, ExternalLink, FileCheck2, MapPin } from 'lucide-react';
+import { Droplets, ExternalLink, FileCheck2, MapPin, Search, Users } from 'lucide-react';
 import maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Currency, WaterOperator, WaterResponse } from '../types/api';
+import { getCountyLabel } from '../utils/counties';
 import { convertCurrency, fmtNum, fmtShortDateRo, shortHash } from '../utils/format';
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 interface WaterMapViewProps {
+  selectedCounty: string;
+  onCountyChange: (county: string) => void;
+  expertMode: boolean;
   currency: Currency;
   fxEurRon: number;
   includeVat: boolean;
@@ -29,6 +33,13 @@ interface GeoCollection {
   features: GeoFeature[];
 }
 
+const WATER_PRESETS = [
+  { label: '1 persoană', m3: 4 },
+  { label: '2 persoane', m3: 8 },
+  { label: 'Familie (3–4 pers.)', m3: 14 },
+  { label: 'Casă / grădină', m3: 20 },
+];
+
 function getOperatorMetric(op: WaterOperator, metric: WaterMetric, includeVat: boolean): number {
   if (metric === 'water') return includeVat ? op.water_with_vat : op.water_no_vat;
   if (metric === 'sewerage') return includeVat ? op.sewerage_with_vat : op.sewerage_no_vat;
@@ -38,16 +49,13 @@ function getOperatorMetric(op: WaterOperator, metric: WaterMetric, includeVat: b
 function colorForValue(val: number | null, min: number, max: number): string {
   if (val === null) return '#DCE3EC';
   const t = max > min ? Math.max(0, Math.min(1, (val - min) / (max - min))) : 0.5;
-  const stops = ['#C9EAE7', '#7ECBC5', '#2FA39C', '#0B7A75', '#064E4B'];
+  const stops = ['#C9EAE7', '#7ECBC5', '#2FA39C', '#0A7B75', '#064E4B'];
   const idx = Math.min(stops.length - 1, Math.floor(t * stops.length));
   return stops[idx];
 }
 
 function computeFeatureCenter(feature: GeoFeature): [number, number] {
-  let minLon = 999;
-  let maxLon = -999;
-  let minLat = 999;
-  let maxLat = -999;
+  let minLon = 999, maxLon = -999, minLat = 999, maxLat = -999;
   const scan = (ring: number[][]) => {
     for (const [lon, lat] of ring) {
       if (lon < minLon) minLon = lon;
@@ -66,17 +74,35 @@ function computeFeatureCenter(feature: GeoFeature): [number, number] {
   return [(minLon + maxLon) / 2, (minLat + maxLat) / 2];
 }
 
-export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewProps) {
+export function WaterMapView({
+  selectedCounty,
+  onCountyChange,
+  expertMode,
+  currency,
+  fxEurRon,
+  includeVat,
+}: WaterMapViewProps) {
   const [waterData, setWaterData] = useState<WaterResponse | null>(null);
   const [geoRaw, setGeoRaw] = useState<GeoCollection | null>(null);
   const [metric, setMetric] = useState<WaterMetric>('total');
-  const [selectedCounty, setSelectedCounty] = useState<string>('Brasov');
+  const [monthlyM3, setMonthlyM3] = useState<number>(8);
+  const [searchQuery, setSearchQuery] = useState('');
   const [hoveredCounty, setHoveredCounty] = useState<string | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+
+  const effectiveVat = expertMode ? includeVat : true;
+  const effectiveCurrency: Currency = expertMode ? currency : 'RON';
+  const moneyUnit = effectiveCurrency === 'EUR' ? 'EUR' : 'lei';
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
+  const mapReadyRef = useRef(false);
+  const latestGeoRef = useRef<GeoCollection | null>(null);
+  const currencyRef = useRef(effectiveCurrency);
+  const fxRef = useRef(fxEurRon);
+  currencyRef.current = effectiveCurrency;
+  fxRef.current = fxEurRon;
 
   useEffect(() => {
     Promise.all([
@@ -89,22 +115,23 @@ export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewPro
   }, []);
 
   const { enrichedGeo, minVal, maxVal } = useMemo(() => {
-    if (!geoRaw || !waterData) return { enrichedGeo: null, minVal: 10, maxVal: 24 };
-    const values = waterData.operators.map((op) => getOperatorMetric(op, metric, includeVat));
+    if (!geoRaw || !waterData) return { enrichedGeo: null, minVal: 11, maxVal: 24 };
+    const values = waterData.operators.map((op) => getOperatorMetric(op, metric, effectiveVat));
     const min = Math.min(...values);
     const max = Math.max(...values);
 
     const features: GeoFeature[] = geoRaw.features.map((f) => {
       const countyName = String(f.properties.name || '');
       const op = waterData.by_county[countyName] || null;
-      const val = op ? getOperatorMetric(op, metric, includeVat) : null;
+      const val = op ? getOperatorMetric(op, metric, effectiveVat) : null;
       return {
         ...f,
         properties: {
           name: countyName,
+          display_name: getCountyLabel(countyName),
           has_data: Boolean(op),
           operator_id: op?.id || '',
-          operator_name: op?.name || 'Neacoperit în setul curent',
+          operator_name: op?.name || '',
           metric_value: val ?? -1,
           fill_color: colorForValue(val, min, max),
           is_selected: countyName === selectedCounty,
@@ -117,17 +144,10 @@ export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewPro
       minVal: min,
       maxVal: max,
     };
-  }, [geoRaw, waterData, metric, includeVat, selectedCounty]);
+  }, [geoRaw, waterData, metric, effectiveVat, selectedCounty]);
 
-  const mapReadyRef = useRef(false);
-  const latestGeoRef = useRef<GeoCollection | null>(null);
-  const currencyRef = useRef(currency);
-  const fxRef = useRef(fxEurRon);
   latestGeoRef.current = enrichedGeo;
-  currencyRef.current = currency;
-  fxRef.current = fxEurRon;
 
-  // Inițializare MapLibre GL JS cu stil cartografic curat, local (zero dependență de tile API key)
   useEffect(() => {
     if (!mapContainerRef.current || !enrichedGeo || webglFailed) return;
 
@@ -144,13 +164,7 @@ export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewPro
           style: {
             version: 8,
             sources: {},
-            layers: [
-              {
-                id: 'bg',
-                type: 'background',
-                paint: { 'background-color': '#EEF3F8' },
-              },
-            ],
+            layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#EEF3F8' } }],
           },
         });
 
@@ -158,90 +172,55 @@ export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewPro
         const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12 });
         popupRef.current = popup;
 
-        map.on('error', (err) => {
-          console.error('[MapLibre Error]', err?.error?.message || err);
-        });
-
         const setupLayers = () => {
           if (mapReadyRef.current) return;
           mapReadyRef.current = true;
           const initialGeo = latestGeoRef.current;
           if (!initialGeo) return;
 
-          if (!map.getSource('romania')) {
-            map.addSource('romania', {
-              type: 'geojson',
-              data: initialGeo as never,
-            });
-          }
+          map.addSource('romania', { type: 'geojson', data: initialGeo as never });
+          map.addLayer({
+            id: 'counties-fill',
+            type: 'fill',
+            source: 'romania',
+            paint: { 'fill-color': ['get', 'fill_color'], 'fill-opacity': 0.94 },
+          });
+          map.addLayer({
+            id: 'counties-outline',
+            type: 'line',
+            source: 'romania',
+            paint: { 'line-color': '#FFFFFF', 'line-width': 1.2 },
+          });
+          map.addLayer({
+            id: 'counties-selected',
+            type: 'line',
+            source: 'romania',
+            filter: ['==', ['get', 'is_selected'], true],
+            paint: { 'line-color': '#102033', 'line-width': 2.8 },
+          });
 
-          if (!map.getLayer('counties-fill')) {
-            map.addLayer({
-              id: 'counties-fill',
-              type: 'fill',
-              source: 'romania',
-              paint: {
-                'fill-color': ['get', 'fill_color'],
-                'fill-opacity': 0.94,
-              },
-            });
-          }
-
-          if (!map.getLayer('counties-outline')) {
-            map.addLayer({
-              id: 'counties-outline',
-              type: 'line',
-              source: 'romania',
-              paint: {
-                'line-color': '#FFFFFF',
-                'line-width': 1.2,
-              },
-            });
-          }
-
-          if (!map.getLayer('counties-selected')) {
-            map.addLayer({
-              id: 'counties-selected',
-              type: 'line',
-              source: 'romania',
-              filter: ['==', ['get', 'is_selected'], true],
-              paint: {
-                'line-color': '#0F1D2E',
-                'line-width': 2.6,
-              },
-            });
-          }
-
-          map.fitBounds(
-            [
-              [20.2, 43.6],
-              [29.75, 48.3],
-            ],
-            { padding: 28, duration: 0 },
-          );
+          map.fitBounds([[20.2, 43.6], [29.75, 48.3]], { padding: 26, duration: 0 });
 
           map.on('mousemove', 'counties-fill', (e) => {
             map.getCanvas().style.cursor = 'pointer';
             const feat = e.features?.[0];
             if (!feat) return;
             const county = String(feat.properties?.name || '');
+            const displayName = String(feat.properties?.display_name || county);
             const opName = String(feat.properties?.operator_name || '');
             const rawVal = Number(feat.properties?.metric_value);
-            setHoveredCounty(county);
+            setHoveredCounty(displayName);
             const cur = currencyRef.current;
             const fx = fxRef.current;
-            const priceHtml =
-              rawVal > 0
-                ? `<div style="font-family:'IBM Plex Mono',monospace;font-weight:600;margin-top:4px;color:#0B7A75">${fmtNum(
-                    convertCurrency(rawVal, cur, fx),
-                    2,
-                  )} ${cur === 'EUR' ? 'EUR' : 'lei'}/m³</div>`
-                : `<div style="color:#6C7E93;font-size:11px;margin-top:4px">Curatoriere în curs</div>`;
-
             popup
               .setLngLat(e.lngLat)
               .setHTML(
-                `<div style="font-size:12px;font-weight:600">${county}</div><div style="font-size:11px;color:#4A5D73">${opName}</div>${priceHtml}`,
+                `<div style="font-size:14px;font-weight:700">${displayName}</div>` +
+                  `<div style="font-size:12px;color:#44576D">${opName}</div>` +
+                  `<div style="font-size:15px;font-weight:700;margin-top:4px;color:#0A7B75">${fmtNum(
+                    convertCurrency(rawVal, cur, fx),
+                    2,
+                  )} ${cur === 'EUR' ? 'EUR' : 'lei'}/m³</div>`,
               )
               .addTo(map);
           });
@@ -254,7 +233,7 @@ export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewPro
 
           map.on('click', 'counties-fill', (e) => {
             const county = String(e.features?.[0]?.properties?.name || '');
-            if (county) setSelectedCounty(county);
+            if (county) onCountyChange(county);
           });
         };
 
@@ -269,7 +248,7 @@ export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewPro
       const src = mapRef.current.getSource('romania') as maplibregl.GeoJSONSource | undefined;
       if (src) src.setData(enrichedGeo as never);
     }
-  }, [enrichedGeo, webglFailed]);
+  }, [enrichedGeo, webglFailed, onCountyChange]);
 
   useEffect(() => {
     return () => {
@@ -282,394 +261,272 @@ export function WaterMapView({ currency, fxEurRon, includeVat }: WaterMapViewPro
   const focusOperator = (op: WaterOperator) => {
     const county = op.counties[0];
     if (!county) return;
-    setSelectedCounty(county);
+    onCountyChange(county);
     if (mapRef.current && geoRaw) {
       const feat = geoRaw.features.find((f) => f.properties.name === county);
-      if (feat) {
-        mapRef.current.flyTo({ center: computeFeatureCenter(feat), zoom: 6.7, duration: 500 });
-      }
+      if (feat) mapRef.current.flyTo({ center: computeFeatureCenter(feat), zoom: 6.5, duration: 450 });
     }
   };
 
   const selectedOperator = waterData?.by_county[selectedCounty] || waterData?.operators[0] || null;
-  const moneyUnit = currency === 'EUR' ? 'EUR' : 'lei';
-  const vatPct = Math.round((waterData?.vat_rate ?? 0.11) * 100);
+  const avgNational = waterData
+    ? effectiveVat
+      ? waterData.summary.avg_total_with_vat
+      : waterData.summary.avg_total_no_vat
+    : 18.54;
+  const selectedTotal = selectedOperator
+    ? effectiveVat
+      ? selectedOperator.total_with_vat
+      : selectedOperator.total_no_vat
+    : 0;
+  const diffVsAvgPct = avgNational > 0 ? ((selectedTotal - avgNational) / avgNational) * 100 : 0;
+
+  const filteredOperators = useMemo(() => {
+    const list = waterData?.operators ?? [];
+    if (!searchQuery.trim()) return list;
+    const q = searchQuery.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return list.filter((op) => {
+      const hay = `${op.name} ${op.city} ${op.counties.map(getCountyLabel).join(' ')}`
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      return hay.includes(q);
+    });
+  }, [waterData, searchQuery]);
 
   return (
-    <div className="space-y-5">
-      {/* Header & Curated Methodology Banner */}
-      <section className="bg-surface border border-border rounded p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="max-w-3xl">
-          <div className="flex items-center gap-2">
-            <Droplets className="w-4 h-4 text-water" />
-            <h2 className="text-[15px] font-semibold text-ink">
-              Tarife regionale apă potabilă și canalizare-epurare (ANRSC)
-            </h2>
-          </div>
-          <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-            Spre deosebire de piața PZU, tarifele la apă se aprobă local (de 1–2 ori pe an) și nu dispun
-            de un API public național. Setul de date este{' '}
-            <strong className="text-ink">curatariat și versionat în repo</strong> ({waterData?.summary.operator_count ?? 39}{' '}
-            operatori regionali, <strong className="text-ink">{waterData?.summary.covered_counties ?? 42}/42 județe acoperite integral</strong>,
-            TVA {vatPct}%), fiecare tarif având decizia ANRSC și sursa oficială atașată.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex rounded-[2px] border border-border bg-canvas p-0.5 text-xs">
-            {(
-              [
-                ['total', 'Total apă + canal'],
-                ['water', 'Doar apă'],
-                ['sewerage', 'Doar canalizare'],
-              ] as Array<[WaterMetric, string]>
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setMetric(id)}
-                className={`px-2.5 py-1.5 rounded-[2px] font-medium cursor-pointer ${
-                  metric === id ? 'bg-water text-white' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Summary KPI Bar */}
-      {waterData && (
-        <section className="bg-surface border border-border rounded grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border">
-          <div className="p-4">
-            <div className="text-xs text-ink-muted">Medie operatori monitorizați ({includeVat ? `cu TVA ${vatPct}%` : 'fără TVA'})</div>
-            <div className="mt-1 font-mono tabular-nums text-xl font-semibold text-ink">
-              {fmtNum(
-                convertCurrency(
-                  includeVat ? waterData.summary.avg_total_with_vat : waterData.summary.avg_total_no_vat,
-                  currency,
-                  fxEurRon,
-                ),
-                2,
-              )}{' '}
-              <span className="text-xs font-normal text-ink-muted">{moneyUnit}/m³</span>
-            </div>
-          </div>
-          <div className="p-4">
-            <div className="text-xs text-ink-muted">Cel mai mic tarif cumulat</div>
-            <div className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="text-sm font-semibold text-positive truncate">
-                {waterData.summary.cheapest.name}
-              </span>
-              <span className="font-mono tabular-nums text-base font-semibold text-ink">
-                {fmtNum(
-                  convertCurrency(
-                    includeVat
-                      ? waterData.summary.cheapest.total_with_vat
-                      : waterData.summary.cheapest.total_no_vat,
-                    currency,
-                    fxEurRon,
-                  ),
-                  2,
-                )}{' '}
-                {moneyUnit}/m³
-              </span>
-            </div>
-          </div>
-          <div className="p-4">
-            <div className="text-xs text-ink-muted">Cel mai ridicat tarif cumulat</div>
-            <div className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="text-sm font-semibold text-negative truncate">
-                {waterData.summary.most_expensive.name}
-              </span>
-              <span className="font-mono tabular-nums text-base font-semibold text-ink">
-                {fmtNum(
-                  convertCurrency(
-                    includeVat
-                      ? waterData.summary.most_expensive.total_with_vat
-                      : waterData.summary.most_expensive.total_no_vat,
-                    currency,
-                    fxEurRon,
-                  ),
-                  2,
-                )}{' '}
-                {moneyUnit}/m³
-              </span>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* MapLibre Choropleth + Inspector */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 7 cols: MapLibre GL JS Map */}
-        <div className="lg:col-span-7 bg-surface border border-border rounded overflow-hidden">
-          <div className="px-5 py-3 border-b border-border flex items-center justify-between text-xs">
-            <span className="font-semibold text-ink">
-              Hartă județeană — România (MapLibre GL JS)
-            </span>
-            <span className="text-ink-muted">
-              {hoveredCounty ? `Județ: ${hoveredCounty}` : 'Click pe un județ pentru detalii ANRSC'}
-            </span>
-          </div>
-
-          <div className="relative h-[470px] w-full bg-[#EEF3F8]">
-            {!webglFailed ? (
-              <div ref={mapContainerRef} className="w-full h-full" />
-            ) : (
-              <SvgRomaniaFallback
-                geo={enrichedGeo}
-                selectedCounty={selectedCounty}
-                onSelect={setSelectedCounty}
-                onHover={setHoveredCounty}
-              />
-            )}
-
-            {/* Legend */}
-            <div className="absolute bottom-3 left-3 bg-surface/95 border border-border rounded-[2px] px-3 py-2 text-[11px] space-y-1.5">
-              <div className="font-medium text-ink">
-                Scală tarif ({moneyUnit}/m³ {includeVat ? `cu TVA ${vatPct}%` : 'fără TVA'})
+    <div className="space-y-6">
+      {/* Big Friendly Answer Card for User's County + Monthly Estimator */}
+      {selectedOperator && (
+        <section className="bg-surface border border-border rounded-2xl p-6 shadow-[0_1px_3px_rgba(16,32,51,0.04)] space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 text-sm font-semibold text-water">
+                <MapPin className="w-4 h-4" />
+                <span>Prețul apei în județul {getCountyLabel(selectedCounty)}</span>
               </div>
-              <div className="flex items-center gap-1">
-                {['#C9EAE7', '#7ECBC5', '#2FA39C', '#0B7A75', '#064E4B'].map((c) => (
-                  <span key={c} className="w-6 h-2.5 inline-block" style={{ backgroundColor: c }} />
-                ))}
-              </div>
-              <div className="flex items-center justify-between font-mono text-[10px] text-ink-muted">
-                <span>{fmtNum(convertCurrency(minVal, currency, fxEurRon), 2)}</span>
-                <span>{fmtNum(convertCurrency(maxVal, currency, fxEurRon), 2)}</span>
-              </div>
-              {waterData && waterData.summary.covered_counties < 42 && (
-                <div className="flex items-center gap-1.5 text-[10px] text-ink-subtle pt-0.5">
-                  <span className="w-3 h-2.5 inline-block bg-[#DCE3EC] border border-border" />
-                  <span>Județ neacoperit încă</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="px-5 py-2.5 bg-canvas/70 border-t border-border flex items-center justify-between text-[11px] text-ink-muted">
-            <span>Dataset versionat: data/water-tariffs.json</span>
-            {waterData?.snapshot && (
-              <span className="font-mono">
-                SHA-256: {shortHash(waterData.snapshot.content_hash)} · actualizat{' '}
-                {fmtShortDateRo(waterData.last_curated_at)}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Right 5 cols: County Inspector + Ranked Table */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Selected county inspector */}
-          <div className="bg-surface border border-border rounded p-5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-1.5 text-xs text-ink-muted">
-                  <MapPin className="w-3.5 h-3.5 text-water" />
-                  <span>Județ selectat: {selectedCounty}</span>
-                </div>
-                {selectedOperator ? (
-                  <h3 className="text-base font-semibold text-ink mt-1">{selectedOperator.name}</h3>
-                ) : (
-                  <h3 className="text-base font-semibold text-ink mt-1">
-                    Operator regional neinclus în lotul inițial
-                  </h3>
-                )}
-              </div>
-              {selectedOperator && (
+              <h1 className="text-2xl sm:text-[26px] font-bold text-ink">
+                {selectedOperator.name}
+              </h1>
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <span
+                  className={`px-3 py-1 rounded-full font-semibold ${
+                    diffVsAvgPct <= 0
+                      ? 'bg-positive-soft text-positive'
+                      : 'bg-warning-soft text-warning'
+                  }`}
+                >
+                  {diffVsAvgPct <= 0
+                    ? `Cu ${fmtNum(Math.abs(diffVsAvgPct), 0)}% mai ieftin decât media din țară`
+                    : `Cu ${fmtNum(diffVsAvgPct, 0)}% peste media din țară (${fmtNum(avgNational, 2)} lei/m³)`}
+                </span>
                 <a
                   href={selectedOperator.source_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-water font-medium hover:underline shrink-0"
+                  className="inline-flex items-center gap-1 text-water font-semibold hover:underline"
                 >
-                  Sursă oficială
+                  <span>Tarif oficial</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-              )}
+              </div>
             </div>
 
-            {selectedOperator ? (
-              <div className="mt-4 space-y-3 text-xs">
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="p-2.5 rounded-[2px] bg-canvas border border-border/80">
-                    <div className="text-[11px] text-ink-muted">Apă potabilă</div>
-                    <div className="font-mono tabular-nums font-semibold text-sm text-ink mt-1">
-                      {fmtNum(
-                        convertCurrency(
-                          includeVat ? selectedOperator.water_with_vat : selectedOperator.water_no_vat,
-                          currency,
-                          fxEurRon,
-                        ),
-                        2,
-                      )}
-                    </div>
-                    <div className="text-[10px] text-ink-subtle">{moneyUnit}/m³</div>
-                  </div>
-                  <div className="p-2.5 rounded-[2px] bg-canvas border border-border/80">
-                    <div className="text-[11px] text-ink-muted">Canalizare</div>
-                    <div className="font-mono tabular-nums font-semibold text-sm text-ink mt-1">
-                      {fmtNum(
-                        convertCurrency(
-                          includeVat
-                            ? selectedOperator.sewerage_with_vat
-                            : selectedOperator.sewerage_no_vat,
-                          currency,
-                          fxEurRon,
-                        ),
-                        2,
-                      )}
-                    </div>
-                    <div className="text-[10px] text-ink-subtle">{moneyUnit}/m³</div>
-                  </div>
-                  <div className="p-2.5 rounded-[2px] bg-water-soft border border-water/25">
-                    <div className="text-[11px] text-water font-medium">Total cumulat</div>
-                    <div className="font-mono tabular-nums font-semibold text-sm text-ink mt-1">
-                      {fmtNum(
-                        convertCurrency(
-                          includeVat ? selectedOperator.total_with_vat : selectedOperator.total_no_vat,
-                          currency,
-                          fxEurRon,
-                        ),
-                        2,
-                      )}
-                    </div>
-                    <div className="text-[10px] text-water">{moneyUnit}/m³</div>
-                  </div>
+            {/* Price tiles */}
+            <div className="grid grid-cols-3 gap-2.5 sm:min-w-[380px]">
+              <div className="p-3.5 rounded-xl bg-canvas border border-border text-center">
+                <div className="text-xs text-ink-muted font-medium">Apă potabilă</div>
+                <div className="mt-1 text-xl font-bold tabular-nums text-ink">
+                  {fmtNum(
+                    convertCurrency(
+                      effectiveVat ? selectedOperator.water_with_vat : selectedOperator.water_no_vat,
+                      effectiveCurrency,
+                      fxEurRon,
+                    ),
+                    2,
+                  )}
                 </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-border/70">
-                  <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                    <FileCheck2 className="w-3.5 h-3.5 text-water" />
-                    {selectedOperator.approval_ref}
-                  </span>
-                  <span className="font-mono text-ink">
-                    Din {fmtShortDateRo(selectedOperator.effective_from)}
-                  </span>
+                <div className="text-xs text-ink-subtle">{moneyUnit}/m³</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-canvas border border-border text-center">
+                <div className="text-xs text-ink-muted font-medium">Canalizare</div>
+                <div className="mt-1 text-xl font-bold tabular-nums text-ink">
+                  {fmtNum(
+                    convertCurrency(
+                      effectiveVat ? selectedOperator.sewerage_with_vat : selectedOperator.sewerage_no_vat,
+                      effectiveCurrency,
+                      fxEurRon,
+                    ),
+                    2,
+                  )}
                 </div>
+                <div className="text-xs text-ink-subtle">{moneyUnit}/m³</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-water-soft border border-water/30 text-center">
+                <div className="text-xs text-water font-bold">Total / m³</div>
+                <div className="mt-1 text-xl font-bold tabular-nums text-ink">
+                  {fmtNum(convertCurrency(selectedTotal, effectiveCurrency, fxEurRon), 2)}
+                </div>
+                <div className="text-xs text-water font-medium">{effectiveVat ? 'TVA 11% inclus' : 'fără TVA'}</div>
+              </div>
+            </div>
+          </div>
 
-                {selectedOperator.yoy_change_pct !== null && (
-                  <div className="text-[11px] text-ink-muted">
-                    Ajustare față de tariful anterior:{' '}
-                    <span className="font-mono font-semibold text-negative">
-                      +{fmtNum(selectedOperator.yoy_change_pct, 1)}%
-                    </span>{' '}
-                    · Regiune: {selectedOperator.region}
-                  </div>
+          {/* Simple Water Bill Calculator */}
+          <div className="pt-4 border-t border-border/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Users className="w-4 h-4 text-water" />
+                <span>Cât plătești estimativ pe lună la apă în {getCountyLabel(selectedCounty)}?</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {WATER_PRESETS.map((p) => (
+                  <button
+                    key={p.m3}
+                    type="button"
+                    onClick={() => setMonthlyM3(p.m3)}
+                    className={`px-3.5 py-2 rounded-xl border text-sm font-semibold transition-colors cursor-pointer ${
+                      monthlyM3 === p.m3
+                        ? 'bg-water text-white border-water'
+                        : 'bg-canvas text-ink border-border hover:bg-surface-subtle'
+                    }`}
+                  >
+                    {p.label} ({p.m3} m³)
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-canvas border border-border rounded-xl px-5 py-3.5 flex items-baseline gap-2 shrink-0">
+              <span className="text-sm text-ink-muted">Factură estimată:</span>
+              <span className="text-2xl font-bold tabular-nums text-water">
+                ~{fmtNum(convertCurrency(selectedTotal * monthlyM3, effectiveCurrency, fxEurRon), 0)} {moneyUnit}/lună
+              </span>
+            </div>
+          </div>
+
+          {expertMode && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/60 text-xs text-ink-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <FileCheck2 className="w-4 h-4 text-water" />
+                {selectedOperator.approval_ref} · aplicat din {fmtShortDateRo(selectedOperator.effective_from)}
+              </span>
+              {waterData?.snapshot && (
+                <span className="font-mono">
+                  data/water-tariffs.json · SHA-256: {shortHash(waterData.snapshot.content_hash)}
+                </span>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Map + Easy Searchable County List */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Interactive Romania Map */}
+        <div className="lg:col-span-7 bg-surface border border-border rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+          <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-ink flex items-center gap-2">
+                <Droplets className="w-4 h-4 text-water" />
+                Apasă pe orice județ de pe hartă
+              </h2>
+              <p className="text-xs text-ink-muted mt-0.5">
+                {hoveredCounty ? `Județ: ${hoveredCounty}` : 'Toate cele 42 de județe ale României, colorate după tarif'}
+              </p>
+            </div>
+
+            {expertMode && (
+              <div className="inline-flex rounded-lg border border-border bg-canvas p-0.5 text-xs">
+                {([['total', 'Total'], ['water', 'Apă'], ['sewerage', 'Canal']] as Array<[WaterMetric, string]>).map(
+                  ([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setMetric(id)}
+                      className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                        metric === id ? 'bg-water text-white' : 'text-ink-muted'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ),
                 )}
               </div>
-            ) : (
-              <p className="mt-2 text-xs text-ink-muted">
-                Acest județ poate fi adăugat ușor prin completarea fișierului{' '}
-                <code className="font-mono">data/water-tariffs.json</code> și rularea scriptului de validare.
-              </p>
             )}
           </div>
 
-          {/* Ranked operators list */}
-          <div className="bg-surface border border-border rounded overflow-hidden">
-            <div className="px-4 py-3 border-b border-border flex items-center justify-between text-xs">
-              <span className="font-semibold text-ink">Clasament operatori (crescător)</span>
-              <span className="font-mono text-ink-subtle">{waterData?.operators.length ?? 0} operatori</span>
+          <div className="relative h-[440px] w-full bg-[#EEF3F8]">
+            {!webglFailed ? (
+              <div ref={mapContainerRef} className="w-full h-full" />
+            ) : (
+              <div className="p-6 text-sm text-ink-muted">Folosește lista din dreapta pentru a alege județul.</div>
+            )}
+
+            <div className="absolute bottom-3 left-3 bg-surface/95 border border-border rounded-xl px-3.5 py-2.5 text-xs space-y-1.5 shadow-xs">
+              <div className="font-semibold text-ink">Mai ieftin → Mai scump ({moneyUnit}/m³)</div>
+              <div className="flex items-center gap-1">
+                {['#C9EAE7', '#7ECBC5', '#2FA39C', '#0A7B75', '#064E4B'].map((c) => (
+                  <span key={c} className="w-7 h-3 rounded-[2px] inline-block" style={{ backgroundColor: c }} />
+                ))}
+              </div>
+              <div className="flex items-center justify-between font-mono text-[11px] text-ink-muted">
+                <span>{fmtNum(convertCurrency(minVal, effectiveCurrency, fxEurRon), 2)}</span>
+                <span>{fmtNum(convertCurrency(maxVal, effectiveCurrency, fxEurRon), 2)}</span>
+              </div>
             </div>
-            <div className="max-h-[290px] overflow-y-auto divide-y divide-border text-xs">
-              {(waterData?.operators ?? []).map((op, i) => {
-                const val = getOperatorMetric(op, metric, includeVat);
-                const active = op.counties.includes(selectedCounty);
-                return (
-                  <button
-                    key={op.id}
-                    type="button"
-                    onClick={() => focusOperator(op)}
-                    className={`w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
-                      active ? 'bg-water-soft/70' : 'hover:bg-canvas'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="font-medium text-ink truncate">
-                        <span className="font-mono text-ink-subtle mr-2">{i + 1}.</span>
-                        {op.name}
-                      </div>
-                      <div className="text-[11px] text-ink-subtle pl-5">
-                        {op.city} · {op.counties.join(', ')}
-                      </div>
-                    </div>
-                    <div className="font-mono tabular-nums font-semibold text-ink shrink-0">
-                      {fmtNum(convertCurrency(val, currency, fxEurRon), 2)}{' '}
-                      <span className="text-[10px] font-normal text-ink-muted">{moneyUnit}/m³</span>
-                    </div>
-                  </button>
-                );
-              })}
+          </div>
+        </div>
+
+        {/* Searchable Operator / County List */}
+        <div className="lg:col-span-5 bg-surface border border-border rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+          <div className="p-4 border-b border-border space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-ink">Clasament pe județe</h2>
+              <span className="text-xs text-ink-muted font-medium">De la cel mai ieftin</span>
             </div>
+            <div className="relative">
+              <Search className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Caută orașul sau județul tău (ex: Cluj, Iași...)"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-canvas border border-border text-sm text-ink placeholder:text-ink-subtle"
+              />
+            </div>
+          </div>
+
+          <div className="max-h-[410px] overflow-y-auto divide-y divide-border">
+            {filteredOperators.map((op, idx) => {
+              const val = getOperatorMetric(op, metric, effectiveVat);
+              const active = op.counties.includes(selectedCounty);
+              return (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => focusOperator(op)}
+                  className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                    active ? 'bg-water-soft' : 'hover:bg-canvas'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[15px] text-ink truncate">
+                      <span className="text-ink-subtle text-xs mr-2">{idx + 1}.</span>
+                      {op.counties.map(getCountyLabel).join(', ')}
+                    </div>
+                    <div className="text-xs text-ink-muted pl-5 truncate">{op.name}</div>
+                  </div>
+                  <div className="font-bold tabular-nums text-[15px] text-ink shrink-0">
+                    {fmtNum(convertCurrency(val, effectiveCurrency, fxEurRon), 2)}{' '}
+                    <span className="text-xs font-normal text-ink-muted">{moneyUnit}/m³</span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
     </div>
-  );
-}
-
-/**
- * Fallback vectorial pur SVG din același GeoJSON oficial (activat doar dacă mediul nu suportă WebGL).
- */
-function SvgRomaniaFallback({
-  geo,
-  selectedCounty,
-  onSelect,
-  onHover,
-}: {
-  geo: GeoCollection | null;
-  selectedCounty: string;
-  onSelect: (c: string) => void;
-  onHover: (c: string | null) => void;
-}) {
-  if (!geo) return null;
-  const minLon = 20.1;
-  const maxLon = 29.8;
-  const minLat = 43.5;
-  const maxLat = 48.35;
-  const w = 720;
-  const h = 470;
-  const project = (lon: number, lat: number): [number, number] => [
-    ((lon - minLon) / (maxLon - minLon)) * (w - 40) + 20,
-    ((maxLat - lat) / (maxLat - minLat)) * (h - 40) + 20,
-  ];
-  const ringToPath = (ring: number[][]) =>
-    ring
-      .map(([lon, lat], i) => {
-        const [x, y] = project(lon, lat);
-        return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ') + ' Z';
-
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-full">
-      {geo.features.map((f) => {
-        const name = String(f.properties.name);
-        const fill = String(f.properties.fill_color || '#DCE3EC');
-        const paths =
-          f.geometry.type === 'Polygon'
-            ? (f.geometry.coordinates as number[][][]).map(ringToPath).join(' ')
-            : (f.geometry.coordinates as number[][][][])
-                .flatMap((poly) => poly.map(ringToPath))
-                .join(' ');
-        const isSel = name === selectedCounty;
-        return (
-          <path
-            key={name}
-            d={paths}
-            fill={fill}
-            stroke={isSel ? '#0F1D2E' : '#FFFFFF'}
-            strokeWidth={isSel ? 2.2 : 1}
-            className="cursor-pointer transition-opacity hover:opacity-85"
-            onClick={() => onSelect(name)}
-            onMouseEnter={() => onHover(name)}
-            onMouseLeave={() => onHover(null)}
-          />
-        );
-      })}
-    </svg>
   );
 }

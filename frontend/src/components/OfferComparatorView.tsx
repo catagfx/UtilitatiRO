@@ -1,28 +1,78 @@
-import { ExternalLink, Flame, History, Info, Zap } from 'lucide-react';
+import {
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Flame,
+  History,
+  Home,
+  Info,
+  ShieldCheck,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Currency, OfferItem, OffersResponse } from '../types/api';
+import { getCountyLabel, getZoneForCounty } from '../utils/counties';
 import { convertCurrency, fmtInt, fmtNum, fmtShortDateRo, shortHash } from '../utils/format';
 
 interface OfferComparatorViewProps {
+  selectedCounty: string;
+  initialUtility?: 'electricitate' | 'gaze';
+  expertMode: boolean;
   currency: Currency;
   fxEurRon: number;
   includeVat: boolean;
 }
 
-export function OfferComparatorView({ currency, fxEurRon, includeVat }: OfferComparatorViewProps) {
-  const [utility, setUtility] = useState<'electricitate' | 'gaze'>('electricitate');
+const ELEC_PRESETS = [
+  { label: 'Garsonieră', sub: '~120 kWh/lună', kwh: 120 },
+  { label: 'Apartament 2 camere', sub: '~220 kWh/lună', kwh: 220 },
+  { label: 'Apartament 3–4 camere', sub: '~350 kWh/lună', kwh: 350 },
+  { label: 'Casă', sub: '~550 kWh/lună', kwh: 550 },
+];
+
+const GAS_PRESETS = [
+  { label: 'Doar aragaz / gătit', sub: '~150 kWh/lună', kwh: 150 },
+  { label: 'Apartament (primăvară/toamnă)', sub: '~450 kWh/lună', kwh: 450 },
+  { label: 'Apartament (iarnă)', sub: '~1.200 kWh/lună', kwh: 1200 },
+  { label: 'Casă (iarnă)', sub: '~2.800 kWh/lună', kwh: 2800 },
+];
+
+export function OfferComparatorView({
+  selectedCounty,
+  initialUtility = 'electricitate',
+  expertMode,
+  currency,
+  fxEurRon,
+  includeVat,
+}: OfferComparatorViewProps) {
+  const [utility, setUtility] = useState<'electricitate' | 'gaze'>(initialUtility);
   const [clientType, setClientType] = useState<'casnic' | 'noncasnic'>('casnic');
   const [pricingType, setPricingType] = useState<'all' | 'fix' | 'variabil'>('all');
-  const [zone, setZone] = useState('deer-ts');
-  const [consumption, setConsumption] = useState(250);
+  const [zoneOverride, setZoneOverride] = useState<string | null>(null);
+  const [consumption, setConsumption] = useState(initialUtility === 'gaze' ? 1200 : 220);
   const [data, setData] = useState<OffersResponse | null>(null);
-  const [selectedOffer, setSelectedOffer] = useState<OfferItem | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setUtility(initialUtility);
+    setConsumption(initialUtility === 'gaze' ? 1200 : 220);
+    setExpandedId(null);
+  }, [initialUtility]);
+
+  const effectiveZone = expertMode && zoneOverride ? zoneOverride : getZoneForCounty(selectedCounty);
+  const effectiveVat = expertMode ? includeVat : true;
+  const effectiveCurrency: Currency = expertMode ? currency : 'RON';
+  const moneyUnit = effectiveCurrency === 'EUR' ? 'EUR' : 'lei';
+  const countyLabel = getCountyLabel(selectedCounty);
 
   const handleUtilitySwitch = (next: 'electricitate' | 'gaze') => {
     setUtility(next);
-    setConsumption(next === 'gaze' ? 1200 : 250);
-    setSelectedOffer(null);
+    setConsumption(next === 'gaze' ? 1200 : 220);
+    setExpandedId(null);
   };
 
   useEffect(() => {
@@ -30,25 +80,17 @@ export function OfferComparatorView({ currency, fxEurRon, includeVat }: OfferCom
     setLoading(true);
     const qs = new URLSearchParams({
       utility,
-      client_type: clientType,
-      pricing_type: pricingType,
-      zone,
+      client_type: expertMode ? clientType : 'casnic',
+      pricing_type: expertMode ? pricingType : 'all',
+      zone: effectiveZone,
       consumption: String(consumption),
-      include_vat: String(includeVat),
+      include_vat: String(effectiveVat),
     });
 
     fetch(`/api/offers?${qs}`)
       .then((r) => r.json())
       .then((res: OffersResponse) => {
-        if (cancelled) return;
-        setData(res);
-        setSelectedOffer((prev) => {
-          if (prev) {
-            const updated = res.offers.find((o) => o.id === prev.id);
-            if (updated) return updated;
-          }
-          return res.offers[0] || null;
-        });
+        if (!cancelled) setData(res);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -57,427 +99,418 @@ export function OfferComparatorView({ currency, fxEurRon, includeVat }: OfferCom
     return () => {
       cancelled = true;
     };
-  }, [utility, clientType, pricingType, zone, consumption, includeVat]);
+  }, [utility, clientType, pricingType, effectiveZone, consumption, effectiveVat, expertMode]);
 
-  const moneyUnit = currency === 'EUR' ? 'EUR' : 'lei';
-  const presets = utility === 'electricitate' ? [100, 250, 400, 750] : [400, 1200, 2500, 4000];
-  const sliderMax = utility === 'electricitate' ? 1500 : 6000;
+  const presets = utility === 'electricitate' ? ELEC_PRESETS : GAS_PRESETS;
+  const bestOffer: OfferItem | null = data?.offers[0] ?? null;
+  const worstOffer: OfferItem | null = data && data.offers.length > 1 ? data.offers[data.offers.length - 1] : null;
+  const annualSavingsRon =
+    bestOffer && worstOffer
+      ? Math.max(0, (worstOffer.estimate.estimated_monthly_bill_ron - bestOffer.estimate.estimated_monthly_bill_ron) * 12)
+      : 0;
 
   return (
-    <div className="space-y-5">
-      {/* Control Panel */}
-      <section className="bg-surface border border-border rounded p-5 space-y-4">
+    <div className="space-y-6">
+      {/* Step 1 & 2: Friendly Wizard Card */}
+      <section className="bg-surface border border-border rounded-2xl p-6 space-y-6 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+          <div>
+            <h1 className="text-2xl font-bold text-ink">
+              Calculator simplu de factură — {countyLabel}
+            </h1>
+            <p className="text-[15px] text-ink-muted mt-1">
+              Alege ce vrei să compari și tipul locuinței tale. Îți arătăm imediat cine are cea mai mică factură.
+            </p>
+          </div>
+
+          {/* Utility Big Switch */}
+          <div className="inline-flex p-1 rounded-xl bg-canvas border border-border gap-1">
             <button
               type="button"
               onClick={() => handleUtilitySwitch('electricitate')}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[4px] border text-sm font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-[15px] font-semibold transition-colors cursor-pointer ${
                 utility === 'electricitate'
-                  ? 'bg-primary text-white border-primary'
-                  : 'bg-canvas text-ink-muted border-border hover:text-ink'
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               <Zap className="w-4 h-4" />
-              Energie electrică
+              Curent electric
             </button>
             <button
               type="button"
               onClick={() => handleUtilitySwitch('gaze')}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[4px] border text-sm font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-[15px] font-semibold transition-colors cursor-pointer ${
                 utility === 'gaze'
-                  ? 'bg-gas text-white border-gas'
-                  : 'bg-canvas text-ink-muted border-border hover:text-ink'
+                  ? 'bg-gas text-white shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               <Flame className="w-4 h-4" />
               Gaze naturale
             </button>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            {/* Client type */}
-            <div className="inline-flex rounded-[2px] border border-border bg-canvas p-0.5">
-              {(['casnic', 'noncasnic'] as const).map((ct) => (
+        {/* Household Type Cards — no need to know kWh! */}
+        <div className="space-y-3">
+          <div className="text-sm font-semibold text-ink">
+            1. Ce tip de locuință ai? <span className="font-normal text-ink-muted">(apasă o variantă)</span>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {presets.map((p) => {
+              const active = consumption === p.kwh;
+              return (
                 <button
-                  key={ct}
+                  key={p.label}
                   type="button"
-                  onClick={() => setClientType(ct)}
-                  className={`px-3 py-1 rounded-[2px] font-medium cursor-pointer ${
-                    clientType === ct ? 'bg-ink text-white' : 'text-ink-muted hover:text-ink'
+                  onClick={() => setConsumption(p.kwh)}
+                  className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                    active
+                      ? utility === 'gaze'
+                        ? 'bg-gas-soft border-gas text-ink ring-1 ring-gas'
+                        : 'bg-primary-soft border-primary text-ink ring-1 ring-primary'
+                      : 'bg-canvas border-border text-ink hover:bg-surface-subtle'
                   }`}
                 >
-                  {ct === 'casnic' ? 'Casnic' : 'Non-casnic (IMM)'}
+                  <div className="flex items-center gap-2 font-bold text-[15px]">
+                    {p.kwh >= 500 ? <Home className="w-4 h-4 shrink-0" /> : <Building2 className="w-4 h-4 shrink-0" />}
+                    <span>{p.label}</span>
+                  </div>
+                  <div className="text-xs text-ink-muted mt-1">{p.sub}</div>
                 </button>
-              ))}
-            </div>
-
-            {/* Pricing type */}
-            <select
-              aria-label="Tip preț"
-              value={pricingType}
-              onChange={(e) => setPricingType(e.target.value as 'all' | 'fix' | 'variabil')}
-              className="px-2.5 py-1.5 bg-canvas border border-border rounded-[2px] text-ink cursor-pointer"
-            >
-              <option value="all">Toate tipurile de preț</option>
-              <option value="fix">Doar preț fix</option>
-              <option value="variabil">Doar preț variabil</option>
-            </select>
+              );
+            })}
           </div>
         </div>
 
-        {/* Zone + Consumption Estimator */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-3 border-t border-border/80">
-          <div className="lg:col-span-5">
-            <label className="block text-xs font-medium text-ink-muted mb-1.5">
-              Operator de distribuție (zona rețelei)
+        {/* Optional exact consumption input */}
+        <div className="pt-4 border-t border-border/80 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-sm font-medium text-ink-muted" htmlFor="exact-kwh">
+              Sau scrie consumul exact de pe factura ta:
             </label>
-            <select
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-              className="w-full px-3 py-2 text-xs bg-canvas border border-border rounded-[2px] text-ink cursor-pointer"
-            >
-              {(data?.distribution_zones ?? []).map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.name} ({z.region})
-                </option>
-              ))}
-            </select>
-            {data?.selected_zone && (
-              <p className="mt-1.5 text-[11px] text-ink-subtle font-mono">
-                Tarif distribuție:{' '}
-                {fmtNum(
-                  utility === 'electricitate'
-                    ? data.selected_zone.electricity_dist_no_vat
-                    : data.selected_zone.gas_dist_no_vat,
-                  4,
-                )}{' '}
-                lei/kWh (fără TVA)
-              </p>
-            )}
-          </div>
-
-          <div className="lg:col-span-7">
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-ink-muted">
-                Consum lunar estimat ({utility === 'gaze' ? 'kWh termic' : 'kWh electric'})
-              </label>
-              <div className="flex items-center gap-1.5">
-                {presets.map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setConsumption(val)}
-                    className={`px-2 py-0.5 text-[11px] font-mono rounded-[2px] border cursor-pointer ${
-                      consumption === val
-                        ? 'bg-ink text-white border-ink'
-                        : 'bg-canvas text-ink-muted border-border hover:text-ink'
-                    }`}
-                  >
-                    {fmtInt(val)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
+            <div className="inline-flex items-center bg-canvas border border-border-strong rounded-xl px-3 py-2">
               <input
-                type="range"
-                min={25}
-                max={sliderMax}
-                step={utility === 'gaze' ? 50 : 10}
+                id="exact-kwh"
+                type="number"
+                min={10}
+                max={50000}
                 value={consumption}
-                onChange={(e) => setConsumption(Number(e.target.value))}
-                className={`flex-1 ${utility === 'gaze' ? 'accent-gas' : 'accent-primary'}`}
+                onChange={(e) => setConsumption(Math.max(10, Number(e.target.value) || 10))}
+                className="w-24 text-right font-bold tabular-nums text-base text-ink bg-transparent focus:outline-none"
               />
-              <div className="flex items-center border border-border rounded-[2px] bg-canvas px-2.5 py-1.5">
-                <input
-                  type="number"
-                  min={10}
-                  max={50000}
-                  value={consumption}
-                  onChange={(e) => setConsumption(Math.max(10, Number(e.target.value) || 10))}
-                  className="w-20 text-right font-mono tabular-nums text-sm font-semibold text-ink bg-transparent focus:outline-none"
-                />
-                <span className="ml-1.5 text-xs text-ink-subtle">kWh</span>
-              </div>
+              <span className="ml-2 text-sm text-ink-muted font-medium">kWh / lună</span>
             </div>
           </div>
+
+          {/* Expert-only filters */}
+          {expertMode ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                aria-label="Operator distribuție"
+                value={effectiveZone}
+                onChange={(e) => setZoneOverride(e.target.value)}
+                className="px-3 py-2 bg-canvas border border-border rounded-lg text-ink cursor-pointer"
+              >
+                {(data?.distribution_zones ?? []).map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {z.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Tip client"
+                value={clientType}
+                onChange={(e) => setClientType(e.target.value as 'casnic' | 'noncasnic')}
+                className="px-3 py-2 bg-canvas border border-border rounded-lg text-ink cursor-pointer"
+              >
+                <option value="casnic">Client casnic</option>
+                <option value="noncasnic">Firmă / IMM</option>
+              </select>
+              <select
+                aria-label="Tip preț"
+                value={pricingType}
+                onChange={(e) => setPricingType(e.target.value as 'all' | 'fix' | 'variabil')}
+                className="px-3 py-2 bg-canvas border border-border rounded-lg text-ink cursor-pointer"
+              >
+                <option value="all">Fix + Variabil</option>
+                <option value="fix">Doar preț fix</option>
+                <option value="variabil">Doar variabil</option>
+              </select>
+            </div>
+          ) : (
+            <div className="text-xs text-ink-subtle">
+              Rețea detectată automat pentru {countyLabel}:{' '}
+              <strong className="text-ink-muted">{data?.selected_zone.name || '—'}</strong>
+            </div>
+          )}
         </div>
 
-        {/* Gas OUG 12/2026 note */}
-        {utility === 'gaze' && clientType === 'casnic' && data?.gas_protection_ref && (
-          <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-[2px] bg-gas-soft border border-gas/25 text-xs text-ink">
-            <Info className="w-4 h-4 text-gas shrink-0 mt-0.5" />
+        {/* Friendly Gas protection banner */}
+        {utility === 'gaze' && (
+          <div className="flex items-start gap-3 p-4 rounded-xl bg-gas-soft border border-gas/25 text-sm text-ink">
+            <ShieldCheck className="w-5 h-5 text-gas shrink-0 mt-0.5" />
             <div>
-              <strong className="font-semibold">Mecanism de protecție gaze naturale:</strong>{' '}
-              {data.gas_protection_ref}. Tabelul afișează atât costul efectiv estimat pe factură (cu
-              plafon aplicat unde este cazul), cât și prețul din contract.
+              <strong>Veste bună la gaze:</strong> Până pe <strong>31 martie 2027</strong>, prețul pentru
+              populație este protejat prin lege la cel mult <strong>0,31 lei/kWh</strong> (cu TVA inclus).
+              Plătești întotdeauna suma mai mică dintre contract și plafonul legal.
             </div>
           </div>
         )}
       </section>
 
-      {/* Main split: Offer table + Inspector */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-8 bg-surface border border-border rounded overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-ink">
-                Clasament oferte — {utility === 'electricitate' ? 'Electricitate' : 'Gaze naturale'} (
-                {clientType === 'casnic' ? 'Casnic' : 'IMM'})
-              </h2>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Sortate după costul lunar estimat pentru{' '}
-                <span className="font-mono text-ink">{fmtInt(consumption)} kWh/lună</span> ·{' '}
-                {includeVat ? `cu TVA ${Math.round((data?.vat_rate ?? 0.21) * 100)}% inclus` : 'fără TVA'}
-              </p>
+      {/* Big Friendly Best-Deal Summary Banner */}
+      {bestOffer && (
+        <section className="bg-positive-soft border border-positive/30 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-sm font-bold text-positive">
+              <Sparkles className="w-4 h-4" />
+              <span>Cea mai ieftină variantă pentru tine</span>
             </div>
-            {loading && <span className="text-xs text-ink-subtle">Se recalculează...</span>}
+            <h2 className="text-xl font-bold text-ink">
+              {bestOffer.provider_name} — {bestOffer.name}
+            </h2>
+            <p className="text-[15px] text-ink-muted">
+              Estimare lunară:{' '}
+              <strong className="text-ink tabular-nums">
+                {fmtNum(convertCurrency(bestOffer.estimate.estimated_monthly_bill_ron, effectiveCurrency, fxEurRon), 0)}{' '}
+                {moneyUnit}/lună
+              </strong>{' '}
+              ({fmtNum(convertCurrency(bestOffer.estimate.effective_price_per_kwh, effectiveCurrency, fxEurRon), 2)}{' '}
+              {moneyUnit}/kWh{effectiveVat ? ', TVA inclus' : ', fără TVA'}).
+              {annualSavingsRon >= 100 && (
+                <>
+                  {' '}
+                  Față de cea mai scumpă ofertă,{' '}
+                  <strong className="text-positive tabular-nums">
+                    economisești ~{fmtNum(convertCurrency(annualSavingsRon, effectiveCurrency, fxEurRon), 0)} {moneyUnit} pe an
+                  </strong>
+                  !
+                </>
+              )}
+            </p>
           </div>
+          <a
+            href={bestOffer.source_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-positive text-white font-semibold text-[15px] hover:bg-positive/90 transition-colors shrink-0"
+          >
+            <span>Vezi oferta oficială</span>
+            <ExternalLink className="w-4 h-4" />
+          </a>
+        </section>
+      )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-canvas border-b border-border text-[11px] font-semibold text-ink-muted">
-                  <th className="py-2.5 px-4">Furnizor & Ofertă</th>
-                  <th className="py-2.5 px-3 text-right">Preț efectiv</th>
-                  <th className="py-2.5 px-3 text-right">Abonament/zi</th>
-                  <th className="py-2.5 px-3 text-right">Cost lunar estimat</th>
-                  <th className="py-2.5 px-4 text-right">Diferență</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border text-xs">
-                {(data?.offers ?? []).map((offer) => {
-                  const isSelected = selectedOffer?.id === offer.id;
-                  const billDisp = convertCurrency(offer.estimate.estimated_monthly_bill_ron, currency, fxEurRon);
-                  const unitDisp = convertCurrency(offer.estimate.effective_price_per_kwh, currency, fxEurRon);
-                  const subDisp = convertCurrency(
-                    includeVat
-                      ? offer.estimate.daily_subscription_with_vat
-                      : offer.estimate.daily_subscription_no_vat,
-                    currency,
-                    fxEurRon,
-                  );
-                  const diffDisp = convertCurrency(offer.diff_vs_cheapest_ron, currency, fxEurRon);
-
-                  return (
-                    <tr
-                      key={offer.id}
-                      onClick={() => setSelectedOffer(offer)}
-                      className={`cursor-pointer transition-colors ${
-                        isSelected ? 'bg-primary-soft/60' : 'hover:bg-canvas/70'
-                      }`}
-                    >
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] text-ink-subtle w-4">{offer.rank}.</span>
-                          <div>
-                            <div className="font-semibold text-ink flex items-center gap-2 flex-wrap">
-                              <span>{offer.provider_name}</span>
-                              <span className="font-normal text-ink-muted">— {offer.name}</span>
-                            </div>
-                            <div className="flex items-center gap-2 mt-1">
-                              <span
-                                className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium ${
-                                  offer.pricing_type === 'fix'
-                                    ? 'bg-surface-subtle text-ink'
-                                    : 'bg-gas-soft text-gas'
-                                }`}
-                              >
-                                {offer.pricing_type === 'fix' ? 'Preț fix' : 'Variabil'} · {offer.contract_months} luni
-                              </span>
-                              {offer.scrape_status === 'live_scraped' && (
-                                <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium bg-primary-soft text-primary">
-                                  Verificat live HTML
-                                </span>
-                              )}
-                              {offer.estimate.gas_cap_applied && (
-                                <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium bg-positive-soft text-positive">
-                                  Plafon OUG 12/2026
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-ink">
-                        {fmtNum(unitDisp, 4)}
-                        <span className="block text-[10px] font-normal text-ink-subtle">{moneyUnit}/kWh</span>
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-ink-muted">
-                        {offer.estimate.daily_subscription_no_vat > 0
-                          ? `${fmtNum(subDisp, 2)} ${moneyUnit}`
-                          : '0,00'}
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-sm font-semibold text-ink">
-                        {fmtNum(billDisp, 2)} <span className="text-xs font-normal text-ink-muted">{moneyUnit}</span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums">
-                        {offer.rank === 1 ? (
-                          <span className="px-2 py-0.5 rounded-[2px] bg-positive-soft text-positive font-medium text-[11px]">
-                            Cel mai mic
-                          </span>
-                        ) : (
-                          <span className="text-negative font-medium">
-                            +{fmtNum(diffDisp, 2)} {moneyUnit}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+      {/* Friendly Offer Cards List */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-ink">
+            Toate ofertele ordonate de la cea mai ieftină ({data?.offers.length ?? 0})
+          </h2>
+          {loading && <span className="text-sm text-ink-subtle">Se recalculează...</span>}
         </div>
 
-        {/* Right: Component Breakdown & Historical Version Audit */}
-        <div className="xl:col-span-4 bg-surface border border-border rounded divide-y divide-border">
-          {selectedOffer ? (
-            <>
-              <div className="p-5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs text-ink-muted">{selectedOffer.provider_name}</div>
-                    <h3 className="text-base font-semibold text-ink mt-0.5">{selectedOffer.name}</h3>
-                  </div>
-                  <a
-                    href={selectedOffer.source_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-primary font-medium hover:underline shrink-0"
-                  >
-                    Ofertă oficială
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-                <p className="text-xs text-ink-muted mt-2 leading-relaxed">{selectedOffer.notes}</p>
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-mono text-ink-subtle">
-                  <span className="px-1.5 py-0.5 bg-canvas border border-border rounded-[2px]">
-                    Valabil: {fmtShortDateRo(selectedOffer.valid_from)} –{' '}
-                    {selectedOffer.valid_to ? fmtShortDateRo(selectedOffer.valid_to) : 'nedeterminat'}
-                  </span>
-                  <span className="px-1.5 py-0.5 bg-canvas border border-border rounded-[2px]">
-                    v{selectedOffer.version_no} · {shortHash(selectedOffer.content_hash)}
-                  </span>
-                </div>
-              </div>
+        <div className="space-y-3">
+          {(data?.offers ?? []).map((offer) => {
+            const expanded = expandedId === offer.id;
+            const billDisp = convertCurrency(offer.estimate.estimated_monthly_bill_ron, effectiveCurrency, fxEurRon);
+            const unitDisp = convertCurrency(offer.estimate.effective_price_per_kwh, effectiveCurrency, fxEurRon);
+            const diffDisp = convertCurrency(offer.diff_vs_cheapest_ron, effectiveCurrency, fxEurRon);
+            const subWithVat = convertCurrency(offer.estimate.daily_subscription_with_vat, effectiveCurrency, fxEurRon);
 
-              {/* Explicit component breakdown */}
-              <div className="p-5 space-y-2.5 text-xs">
-                <h4 className="font-semibold text-ink">
-                  Defalcare factură ({fmtInt(selectedOffer.estimate.monthly_kwh)} kWh/lună)
-                </h4>
-                {[
-                  {
-                    label: 'Energie activă (furnizor)',
-                    val: selectedOffer.estimate.components_monthly_ron.energie,
-                    unitNote: `${fmtNum(selectedOffer.estimate.components_ron_kwh_no_vat.energie, 4)} lei/kWh`,
-                  },
-                  {
-                    label: `Distribuție (${data?.selected_zone.name})`,
-                    val: selectedOffer.estimate.components_monthly_ron.distributie,
-                    unitNote: `${fmtNum(selectedOffer.estimate.components_ron_kwh_no_vat.distributie, 4)} lei/kWh`,
-                  },
-                  {
-                    label: 'Transport, sistem, cogenerare & accize',
-                    val: selectedOffer.estimate.components_monthly_ron.transport_taxe,
-                    unitNote: `${fmtNum(selectedOffer.estimate.components_ron_kwh_no_vat.transport_taxe, 4)} lei/kWh`,
-                  },
-                  {
-                    label: 'Abonament fix (30 zile)',
-                    val: selectedOffer.estimate.components_monthly_ron.abonament,
-                    unitNote: `${fmtNum(selectedOffer.estimate.daily_subscription_no_vat, 2)} lei/zi`,
-                  },
-                ].map((row) => (
-                  <div key={row.label} className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-ink">{row.label}</div>
-                      <div className="text-[11px] font-mono text-ink-subtle">{row.unitNote}</div>
-                    </div>
-                    <span className="font-mono tabular-nums font-medium text-ink">
-                      {fmtNum(convertCurrency(row.val, currency, fxEurRon), 2)} {moneyUnit}
-                    </span>
-                  </div>
-                ))}
-
-                {includeVat && (
-                  <div className="flex items-center justify-between pt-2 border-t border-border/70">
-                    <span className="text-ink-muted">
-                      TVA ({Math.round(selectedOffer.estimate.vat_rate * 100)}%)
-                    </span>
-                    <span className="font-mono tabular-nums text-ink">
-                      {fmtNum(
-                        convertCurrency(selectedOffer.estimate.components_monthly_ron.tva, currency, fxEurRon),
-                        2,
-                      )}{' '}
-                      {moneyUnit}
-                    </span>
-                  </div>
-                )}
-
-                {selectedOffer.estimate.gas_cap_applied && (
-                  <div className="flex items-center justify-between text-positive bg-positive-soft px-2.5 py-1.5 rounded-[2px]">
-                    <span>Economie plafon OUG 12/2026</span>
-                    <span className="font-mono tabular-nums font-semibold">
-                      -{fmtNum(convertCurrency(selectedOffer.estimate.gas_cap_savings_ron, currency, fxEurRon), 2)}{' '}
-                      {moneyUnit}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between pt-2.5 border-t border-border text-sm font-semibold text-ink">
-                  <span>Total lunar estimat ({includeVat ? 'cu TVA' : 'fără TVA'})</span>
-                  <span className="font-mono tabular-nums">
-                    {fmtNum(
-                      convertCurrency(selectedOffer.estimate.estimated_monthly_bill_ron, currency, fxEurRon),
-                      2,
-                    )}{' '}
-                    {moneyUnit}
-                  </span>
-                </div>
-              </div>
-
-              {/* Historical versions */}
-              <div className="p-5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-ink mb-3">
-                  <History className="w-3.5 h-3.5 text-ink-muted" />
-                  <span>Istoric modificări preț energie activă</span>
-                </div>
-                <div className="space-y-2">
-                  {selectedOffer.history.map((h, idx) => {
-                    const prev = idx > 0 ? selectedOffer.history[idx - 1] : null;
-                    const diffPct =
-                      prev && prev.active_energy_no_vat > 0
-                        ? ((h.active_energy_no_vat - prev.active_energy_no_vat) / prev.active_energy_no_vat) * 100
-                        : null;
-                    return (
-                      <div
-                        key={h.date}
-                        className="flex items-center justify-between text-xs py-1.5 px-2.5 bg-canvas border border-border/70 rounded-[2px]"
+            return (
+              <div
+                key={offer.id}
+                className={`bg-surface border rounded-2xl overflow-hidden transition-colors shadow-[0_1px_3px_rgba(16,32,51,0.03)] ${
+                  offer.rank === 1 ? 'border-positive/50' : 'border-border'
+                }`}
+              >
+                <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  {/* Left: Provider + Plain Badges */}
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span
+                        className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${
+                          offer.rank === 1
+                            ? 'bg-positive text-white'
+                            : 'bg-surface-subtle text-ink-muted'
+                        }`}
                       >
-                        <span className="font-mono text-ink-muted">{fmtShortDateRo(h.date)}</span>
-                        <div className="flex items-center gap-2 font-mono tabular-nums">
-                          <span className="font-semibold text-ink">
-                            {fmtNum(h.active_energy_no_vat, 4)} lei/kWh
+                        {offer.rank}
+                      </span>
+                      <h3 className="text-lg font-bold text-ink">{offer.provider_name}</h3>
+                      <span className="text-[15px] text-ink-muted">— {offer.name}</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pl-9 text-xs font-medium">
+                      <span className="px-2.5 py-1 rounded-full bg-surface-subtle text-ink">
+                        {offer.pricing_type === 'fix' ? 'Preț fix pe 12 luni' : 'Preț variabil'}
+                      </span>
+                      {offer.estimate.daily_subscription_no_vat > 0 ? (
+                        <span className="px-2.5 py-1 rounded-full bg-warning-soft text-warning">
+                          Include abonament {fmtNum(subWithVat, 2)} {moneyUnit}/zi
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-full bg-positive-soft text-positive inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Fără abonament zilnic
+                        </span>
+                      )}
+                      {offer.scrape_status === 'live_scraped' && (
+                        <span className="px-2.5 py-1 rounded-full bg-primary-soft text-primary">
+                          Verificat live pe site
+                        </span>
+                      )}
+                      {offer.estimate.gas_cap_applied && (
+                        <span className="px-2.5 py-1 rounded-full bg-positive-soft text-positive">
+                          Protejat prin plafon legal
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Big Price + Actions */}
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 pl-9 sm:pl-0 shrink-0">
+                    <div className="text-left sm:text-right">
+                      <div className="text-2xl sm:text-[26px] font-bold tabular-nums text-ink leading-none">
+                        {fmtNum(billDisp, 0)}{' '}
+                        <span className="text-sm font-semibold text-ink-muted">{moneyUnit} / lună</span>
+                      </div>
+                      <div className="text-sm text-ink-muted tabular-nums mt-1">
+                        {fmtNum(unitDisp, 2)} {moneyUnit}/kWh
+                        {offer.rank === 1 ? (
+                          <span className="ml-2 font-bold text-positive">Cel mai ieftin</span>
+                        ) : (
+                          <span className="ml-2 font-semibold text-negative">
+                            +{fmtNum(diffDisp, 0)} {moneyUnit}/lună
                           </span>
-                          {diffPct !== null && (
-                            <span className={diffPct > 0 ? 'text-negative' : 'text-positive'}>
-                              ({diffPct > 0 ? '+' : ''}
-                              {fmtNum(diffPct, 1)}%)
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(expanded ? null : offer.id)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+                    >
+                      <span>{expanded ? 'Ascunde detaliile' : 'Vezi detalii'}</span>
+                      {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Expanded Plain-Romanian Breakdown */}
+                {expanded && (
+                  <div className="px-5 pb-5 pt-4 border-t border-border bg-canvas/70 grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
+                    <div className="space-y-2.5">
+                      <h4 className="font-bold text-ink">
+                        Din ce se compune factura de {fmtInt(offer.estimate.monthly_kwh)} kWh/lună:
+                      </h4>
+                      <div className="space-y-1.5 bg-surface border border-border rounded-xl p-4">
+                        <div className="flex justify-between">
+                          <span className="text-ink-muted">Energia propriu-zisă (furnizor)</span>
+                          <strong className="tabular-nums">
+                            {fmtNum(convertCurrency(offer.estimate.components_monthly_ron.energie, effectiveCurrency, fxEurRon), 2)} {moneyUnit}
+                          </strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-ink-muted">Transport și rețea (cablu/conductă)</span>
+                          <strong className="tabular-nums">
+                            {fmtNum(
+                              convertCurrency(
+                                offer.estimate.components_monthly_ron.distributie +
+                                  offer.estimate.components_monthly_ron.transport_taxe,
+                                effectiveCurrency,
+                                fxEurRon,
+                              ),
+                              2,
+                            )}{' '}
+                            {moneyUnit}
+                          </strong>
+                        </div>
+                        {offer.estimate.components_monthly_ron.abonament > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-ink-muted">Abonament fix (30 zile)</span>
+                            <strong className="tabular-nums">
+                              {fmtNum(convertCurrency(offer.estimate.components_monthly_ron.abonament, effectiveCurrency, fxEurRon), 2)} {moneyUnit}
+                            </strong>
+                          </div>
+                        )}
+                        {effectiveVat && (
+                          <div className="flex justify-between">
+                            <span className="text-ink-muted">TVA ({Math.round(offer.estimate.vat_rate * 100)}%)</span>
+                            <strong className="tabular-nums">
+                              {fmtNum(convertCurrency(offer.estimate.components_monthly_ron.tva, effectiveCurrency, fxEurRon), 2)} {moneyUnit}
+                            </strong>
+                          </div>
+                        )}
+                        {offer.estimate.gas_cap_applied && (
+                          <div className="flex justify-between text-positive font-semibold">
+                            <span>Reducere din plafonul legal</span>
+                            <span className="tabular-nums">
+                              -{fmtNum(convertCurrency(offer.estimate.gas_cap_savings_ron, effectiveCurrency, fxEurRon), 2)} {moneyUnit}
                             </span>
-                          )}
+                          </div>
+                        )}
+                        <div className="flex justify-between pt-2 border-t border-border text-base font-bold text-ink">
+                          <span>Total estimat lunar</span>
+                          <span className="tabular-nums">
+                            {fmtNum(billDisp, 2)} {moneyUnit}
+                          </span>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+
+                    <div className="space-y-3 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <div className="flex items-start gap-2 text-ink-muted">
+                          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                          <span>{offer.notes}</span>
+                        </div>
+                        {expertMode && (
+                          <div className="pt-2 space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                              <History className="w-3.5 h-3.5" />
+                              <span>Istoric modificări & Audit (v{offer.version_no} · {shortHash(offer.content_hash)})</span>
+                            </div>
+                            {offer.history.map((h) => (
+                              <div key={h.date} className="flex justify-between text-xs font-mono text-ink-muted bg-surface px-2.5 py-1 rounded border border-border/70">
+                                <span>{fmtShortDateRo(h.date)}</span>
+                                <span>{fmtNum(h.active_energy_no_vat, 4)} lei/kWh (fără TVA)</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-2">
+                        <a
+                          href={offer.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90"
+                        >
+                          <span>Mergi la pagina ofertei</span>
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                        <a
+                          href="https://posf.ro/comparator"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-surface text-ink font-semibold text-sm hover:bg-surface-subtle"
+                        >
+                          <span>Schimbă furnizorul pe POSF</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-            </>
-          ) : (
-            <div className="p-5 text-xs text-ink-muted">Selectează o ofertă din tabel pentru defalcare.</div>
-          )}
+            );
+          })}
         </div>
       </section>
     </div>

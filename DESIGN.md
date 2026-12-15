@@ -1,165 +1,142 @@
 ---
-version: alpha
-name: UtilitățiRO — Control-Room Daylight Telemetry
-description: Sistem de design pentru platforma real-time de monitorizare a prețurilor la utilități din România (energie electrică PZU/SEN, gaze naturale, apă și canalizare).
+version: 2.0
+name: UtilitățiRO — Clar, Prietenos și Accesibil (cu Mod Avansat)
+description: Sistem de design centrat pe oameni obișnuiți din România (zero jargon în modul implicit, ținte mari de apăsare, unități familiare lei/kWh și lei/lună, cu Mod Avansat opțional pentru date tehnice).
 colors:
-  canvas: "#F5F7FA"
+  canvas: "#F6F8FB"
   surface: "#FFFFFF"
-  surface-subtle: "#EDF2F7"
-  border: "#D8E0EA"
-  border-strong: "#B9C6D6"
-  ink: "#0F1D2E"
-  ink-muted: "#4A5D73"
-  ink-subtle: "#6C7E93"
-  primary: "#155EEF"
+  surface-subtle: "#EEF2F7"
+  border: "#DCE4EE"
+  border-strong: "#B8C5D6"
+  ink: "#102033"
+  ink-muted: "#44576D"
+  ink-subtle: "#66798F"
+  primary: "#1459E6"
   primary-soft: "#EBF2FF"
-  gas: "#C2640A"
-  gas-soft: "#FEF3E7"
-  water: "#0B7A75"
-  water-soft: "#E6F6F5"
-  positive: "#157A4B"
-  positive-soft: "#E8F6EE"
+  gas: "#C25E0A"
+  gas-soft: "#FFF4E8"
+  water: "#0A7B75"
+  water-soft: "#E7F7F6"
+  positive: "#127A48"
+  positive-soft: "#E7F7EE"
+  warning: "#B45309"
+  warning-soft: "#FEF5E7"
   negative: "#C81E1E"
   negative-soft: "#FDECEC"
-  neutral: "#F5F7FA"
-  on-surface: "#0F1D2E"
+  neutral: "#F6F8FB"
+  on-surface: "#102033"
   error: "#C81E1E"
 typography:
   headline-display:
     fontFamily: Plus Jakarta Sans
-    fontSize: 32px
+    fontSize: 28px
     fontWeight: 700
-    lineHeight: 1.15
-    letterSpacing: -0.025em
+    lineHeight: 1.2
+    letterSpacing: -0.02em
   headline-lg:
     fontFamily: Plus Jakarta Sans
-    fontSize: 22px
-    fontWeight: 600
-    lineHeight: 1.25
-    letterSpacing: -0.015em
+    fontSize: 21px
+    fontWeight: 700
+    lineHeight: 1.3
   headline-md:
     fontFamily: Plus Jakarta Sans
-    fontSize: 16px
+    fontSize: 17px
     fontWeight: 600
     lineHeight: 1.35
-    letterSpacing: -0.01em
   body-lg:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 1.6
+  body-md:
     fontFamily: Plus Jakarta Sans
     fontSize: 15px
     fontWeight: 400
     lineHeight: 1.55
-  body-md:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 14px
-    fontWeight: 400
-    lineHeight: 1.5
   body-sm:
     fontFamily: Plus Jakarta Sans
     fontSize: 13px
     fontWeight: 400
-    lineHeight: 1.45
-  label-lg:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 13px
-    fontWeight: 600
-    lineHeight: 1.3
-  label-md:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 12px
-    fontWeight: 500
-    lineHeight: 1.3
-  label-sm:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 11px
-    fontWeight: 500
-    lineHeight: 1.25
+    lineHeight: 1.5
   metric-hero:
-    fontFamily: IBM Plex Mono
-    fontSize: 30px
-    fontWeight: 600
+    fontFamily: Plus Jakarta Sans
+    fontSize: 34px
+    fontWeight: 700
     lineHeight: 1.1
     letterSpacing: -0.02em
   metric-md:
-    fontFamily: IBM Plex Mono
-    fontSize: 18px
-    fontWeight: 600
+    fontFamily: Plus Jakarta Sans
+    fontSize: 22px
+    fontWeight: 700
     lineHeight: 1.2
-  metric-sm:
+  metric-mono:
     fontFamily: IBM Plex Mono
-    fontSize: 13px
+    fontSize: 14px
     fontWeight: 500
-    lineHeight: 1.3
+    lineHeight: 1.35
 rounded:
-  none: 0px
-  sm: 2px
-  md: 4px
-  lg: 6px
+  sm: 6px
+  md: 10px
+  lg: 14px
+  xl: 18px
   full: 9999px
 spacing:
-  xs: 4px
-  sm: 8px
-  md: 16px
-  lg: 24px
-  xl: 32px
+  xs: 6px
+  sm: 12px
+  md: 20px
+  lg: 28px
+  xl: 40px
 components:
-  panel:
+  card:
     backgroundColor: "{colors.surface}"
-    rounded: "{rounded.md}"
-    padding: 20px
+    rounded: "{rounded.lg}"
+    padding: 24px
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "#FFFFFF"
     rounded: "{rounded.md}"
-    padding: 10px
-  pill-active:
-    backgroundColor: "{colors.ink}"
-    textColor: "#FFFFFF"
+    padding: 12px
+  pill-county:
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary}"
     rounded: "{rounded.full}"
-    padding: 6px
+    padding: 8px
 ---
 
-# UtilitățiRO
+# UtilitățiRO — Interfață pe Înțelesul Tuturor
 
 ## Overview
-UtilitățiRO este un observator de telemetrie și comparare a tarifelor la utilități din România (piața angro OPCOM PZU, dispeceratul național Transelectrica SEN, ofertele comerciale de electricitate și gaze naturale, precum și tarifele regionale ANRSC de apă-canal).
+UtilitățiRO este gândit în primul rând pentru oameni obișnuiți din România (inclusiv părinți și bunici care folosesc internetul doar pentru Facebook sau WhatsApp) și răspunde în 3 secunde la 4 întrebări simple:
+1. **E scump sau ieftin curentul azi și la ce oră e cel mai bine să pornesc electrocasnicele?**
+2. **La cine plătesc cea mai mică factură la curent și gaze în județul meu și cât economisesc pe an?**
+3. **Cât costă apa și canalizarea în județul meu?**
+4. **Cum primesc un anunț când scade prețul?**
 
-Estetica urmează un limbaj **Control-Room Daylight Editorial Telemetry** inspirat de instrumentația de dispecerat energetic european și rapoartele instituționale: fond clar de zi (`#F5F7FA`), panouri albe delimitate prin linii subțiri structurale de 1px (`#D8E0EA`), densitate informațională disciplinată, ierarhie numerică strict tabulară și codare cromatică semantică per utilitate.
+Pentru utilizatorii tehnici (ingineri, analiști), un comutator discret **„Mod avansat”** dezvăluie datele complete de bursă (`lei/MWh`, `EUR`, rezoluție `15 min`, `ENTSO-E`, mixul detaliat `Transelectrica`, hash-uri `SHA-256`, `Redis`, `TimescaleDB` și `/health`).
 
 ## Colors
-- **Canvas (`#F5F7FA`) & Surface (`#FFFFFF`):** Suprafață neutră rece, optimizată pentru citirea îndelungată a seriilor de timp și a tabelelor comparative fără oboseală vizuală.
-- **Ink (`#0F1D2E`) & Muted (`#4A5D73`):** Contrast ridicat (>12:1 pe alb) pentru citirea imediată a prețurilor, volumelor în MW și a notelor metodologice.
-- **Primary — Electricitate (`#155EEF`):** Albastru cobalt de rețea, rezervat curbei PZU, acțiunilor principale și stărilor active din modulul de energie electrică.
-- **Gas — Gaze Naturale (`#C2640A`):** Ambră termică cu contrast AA, utilizată pentru oferte și referințe de gaze naturale.
-- **Water — Apă și Canalizare (`#0B7A75`):** Teal hidrologic, utilizat ca rampă cromatică pe harta județeană MapLibre și în panourile ANRSC.
-- **Positive (`#157A4B`) & Negative (`#C81E1E`):** Exclusiv pentru variații față de media zilei, export vs. import energetic, alerte declanșate și starea de sănătate a collectorilor.
+- **Fond calm de zi (`#F6F8FB`) și panouri albe aerisite (`#FFFFFF`):** Contrast ridicat (WCAG AAA pe textul principal `#102033`), ușor de citit chiar și pe ecrane de telefon în lumină puternică.
+- **Semafor intuitiv:** Verde (`#127A48`) pentru ore ieftine / cea mai mică factură / economii; Portocaliu (`#B45309`) pentru normal / atenționări; Roșu (`#C81E1E`) pentru ore de vârf / oferte scumpe.
+- **Identitate pe utilități:** Albastru cobalt (`#1459E6`) pentru curent electric, ambră caldă (`#C25E0A`) pentru gaze naturale, teal (`#0A7B75`) pentru apă și canalizare.
 
 ## Typography
-- **Plus Jakarta Sans** pentru titluri, etichete de navigație, tabele și explicații — suport nativ impecabil pentru diacriticele românești (`ă, â, î, ș, ț`).
-- **IBM Plex Mono** rezervat exclusiv valorilor numerice (`font-variant-numeric: tabular-nums`), seriilor orare, timestamp-urilor live, unităților și hash-urilor SHA-256 ale snapshot-urilor brute. Nu se folosește monospace pentru etichete decorative sau titluri.
-- Fără etichete ALL-CAPS decorative deasupra fiecărui titlu; se preferă formulări concise la sentence case în limba română.
+- **Plus Jakarta Sans** la dimensiuni confortabile (`15px–16px` text curent, `28px–34px` sume importante în lei) cu diacritice românești impecabile.
+- Fără acronime tehnice (`PZU`, `PT15M`, `ROPEX_DAM`, `DEER`, `SHA-256`, `SSE`) în **Modul simplu**.
+- Cifre afișate întotdeauna cu `tabular-nums` și unități familiare (`lei/lună`, `lei/kWh`, `lei/m³`).
 
 ## Layout
-- Container principal centrat (`max-width: 1440px`), padding orizontal `24px` pe desktop și `16px` pe mobil.
-- Bandă superioară compactă (56px) cu brand, beacon SSE live (ultimul puls Transelectrica / OPCOM), curs oficial EUR/RON și comutatoare globale (`RON / EUR` și `Cu TVA / Fără TVA`).
-- Navigație orizontală clară pe 5 ecrane dedicate (`Piața Live`, `Comparator Oferte`, `Hartă Apă`, `Alerte & Istoric`, `Surse & Health`).
-- Pe ecranul principal (`Piața Live`), benzile de KPI rulează ca o grilă compactă de instrumente lipite prin linii de 1px (nu carduri plutitoare identice), urmate imediat de graficul ECharts PZU pe 24h (8/12 coloane) și panoul de mix energetic & schimburi transfrontaliere Transelectrica (4/12 coloane).
+- Container centrat confortabil (`max-width: 1180px` în Mod simplu pentru scanare ușoară cu privirea; `1400px` în Mod avansat).
+- **Selector global de județ** vizibil mereu în antet: utilizatorul alege o singură dată județul său (ex. *Brașov*) și aplicația configurează automat operatorul de distribuție la curent/gaze și operatorul regional de apă.
+- Navigație clară cu doar **4 butoane mari** în Modul simplu (`Acasă`, `Curent & Gaze`, `Apă`, `Alerte`), cu înălțime generoasă de apăsare (`>= 44px`).
 
 ## Elevation & Depth
-- Design plat, structural: separarea planurilor se face prin contrast tonal (`#F5F7FA` vs `#FFFFFF`) și borduri de `1px solid #D8E0EA`.
-- Umbrele sunt omise pe panourile statice și folosite minim (`0 4px 16px rgba(15,29,46,0.08)`) doar pentru tooltip-uri interactive pe hartă, grafice și sertare de detaliu.
+- Carduri curate cu bordură clară (`1px solid #DCE4EE`) și umbră extrem de discretă (`0 1px 3px rgba(16,32,51,0.04)`), fără efecte agresive sau culori țipătoare.
 
 ## Shapes
-- Raze mici, de precizie tehnică: `4px` pe panouri și grafice, `2px` pe badge-uri de sursă/hash și câmpuri de formular, `9999px` exclusiv pentru indicatorii de puls live și pastilele active de filtrare.
-
-## Components
-- **Strip de Telemetrie Live:** Bloc unitar cu 4–5 celule separate de linii verticale de 1px; prima celulă evidențiază prețul PZU curent (interval 15 min) comparat cu media zilei (`acum vs. media zilei`).
-- **Grafic PZU (ECharts):** Suportă comutare `15 min (96 intervale)` vs `Orar (24h)`, suprapunere cu curba de ieri, linie verticală pe intervalul curent și bare secundare de volum tranzacționat (MW).
-- **Hartă Județeană (MapLibre GL JS):** Poligoane reale pentru toate cele 42 de județe ale României, colorate în trepte hidrologice după tariful RON/m³, cu panou lateral de inspecție pentru decizia ANRSC și sursa oficială.
-- **Badge-uri de Auditabilitate:** Fiecare preț afișează sursa, data/ora colectării și — unde este cazul — hash-ul SHA-256 trunchiat (`8 caractere`) care trimite către inspectorul de snapshot-uri brute.
+- Colțuri prietenoase (`12px–14px` pe carduri, `10px` pe butoane și input-uri, `9999px` pe badge-uri de status).
 
 ## Do's and Don'ts
-- **Do:** Afișează întotdeauna explicit dacă prețul include TVA (21% electricitate/gaze, 11% apă-canal) și tarifele reglementate de distribuție.
-- **Do:** Păstrează link-ul direct către sursa oficială și timestamp-ul ultimei colectări pe fiecare set de date.
-- **Do:** Folosește unități standardizate românești (`lei/MWh`, `lei/kWh`, `lei/m³`, `MW`) cu separator decimal virgulă în interfață (`1.552,43`).
-- **Don't:** Nu folosi carduri cu umbre difuze, gradiente decorative sau animații de tip fade-in pe fiecare secțiune.
-- **Don't:** Nu ascunde diferența dintre datele live (PZU/SEN), ofertele colectate periodic (electricitate/gaze) și tarifele curatoriate oficial (apă ANRSC).
+- **Do:** Folosește propoziții scurte, calde și concrete în limba română („Apartament 2 camere”, „Economisești 1.500 lei pe an”, „Cea mai ieftină oră azi: 03:00”).
+- **Do:** Afișează prețurile cu TVA inclus implicit în Modul simplu, ca pe factura reală.
+- **Don't:** Nu cere utilizatorului să știe câți kWh consumă sau ce operator de distribuție are — oferă preseturi intuitive (Garsonieră / 2 camere / 3 camere / Casă) și derivă rețeaua automat din județ.
+- **Don't:** Nu înghesui tabele cu 7 coloane tehnice în modul implicit; folosește carduri ușor de citit atât pe calculator, cât și pe telefon.

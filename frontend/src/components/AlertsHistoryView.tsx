@@ -1,32 +1,62 @@
 import * as echarts from 'echarts';
-import { Bell, Plus, Send, Trash2 } from 'lucide-react';
+import { Bell, CheckCircle2, Plus, Send, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AlertEvent, AlertRule, Currency, PzuHistoryItem } from '../types/api';
 import { convertCurrency, fmtNum, fmtShortDateRo } from '../utils/format';
 
 interface AlertsHistoryViewProps {
+  expertMode: boolean;
   currency: Currency;
   fxEurRon: number;
   liveEvents: AlertEvent[];
   onEventsSynced: (events: AlertEvent[]) => void;
 }
 
-const METRIC_LABELS: Record<AlertRule['metric'], string> = {
-  pzu_ron_mwh: 'Preț PZU (lei/MWh)',
-  pzu_eur_mwh: 'Preț PZU (EUR/MWh)',
-  sen_balance_mw: 'Sold SEN (MW, negativ = export)',
-  elec_offer_ron_kwh: 'Ofertă electricitate (lei/kWh)',
-  gas_offer_ron_kwh: 'Ofertă gaze (lei/kWh)',
+const SIMPLE_PRESETS = [
+  {
+    title: 'Când curentul devine ieftin',
+    desc: 'Primești anunț când prețul pe bursă scade sub 0,80 lei/kWh.',
+    payload: { name: 'Curent ieftin sub 0,80 lei/kWh', metric: 'pzu_ron_mwh', operator: 'lt', threshold: 800, channel: 'in_app', target: 'Pe acest site' },
+  },
+  {
+    title: 'Când e oră scumpă de vârf',
+    desc: 'Primești anunț când curentul pe bursă trece de 1,80 lei/kWh.',
+    payload: { name: 'Atenție: oră scumpă peste 1,80 lei/kWh', metric: 'pzu_ron_mwh', operator: 'gt', threshold: 1800, channel: 'in_app', target: 'Pe acest site' },
+  },
+  {
+    title: 'Când România exportă curent',
+    desc: 'Te anunțăm când producția națională depășește consumul cu peste 300 MW.',
+    payload: { name: 'România exportă peste 300 MW', metric: 'sen_balance_mw', operator: 'lt', threshold: -300, channel: 'in_app', target: 'Pe acest site' },
+  },
+];
+
+const FRIENDLY_RULE_TITLES: Record<string, string> = {
+  'rule-pzu-low': 'Curent ieftin sub 0,80 lei/kWh',
+  'rule-pzu-peak': 'Oră scumpă peste 1,60 lei/kWh',
+  'rule-sen-export': 'România exportă mult curent',
 };
 
-const OP_LABELS: Record<AlertRule['operator'], string> = {
-  lt: 'sub (<)',
-  lte: 'cel mult (≤)',
-  gt: 'peste (>)',
-  gte: 'cel puțin (≥)',
-};
+function getRuleTitle(rule: AlertRule, expertMode: boolean): string {
+  if (!expertMode && FRIENDLY_RULE_TITLES[rule.id]) return FRIENDLY_RULE_TITLES[rule.id];
+  return rule.name;
+}
+
+function describeRulePlain(rule: AlertRule, expertMode: boolean): string {
+  if (expertMode) {
+    return `${rule.metric} ${rule.operator} ${fmtNum(rule.threshold, 2)} · canal: ${rule.channel} (${rule.target || 'local'})`;
+  }
+  const dir = rule.operator === 'lt' || rule.operator === 'lte' ? 'scade sub' : 'trece peste';
+  if (rule.metric === 'pzu_ron_mwh') {
+    return `Când prețul curentului pe bursă ${dir} ${fmtNum(rule.threshold / 1000, 2)} lei/kWh`;
+  }
+  if (rule.metric === 'sen_balance_mw') {
+    return `Când exportul de curent al României depășește ${fmtNum(Math.abs(rule.threshold), 0)} MW`;
+  }
+  return `Prag urmărit: ${dir} ${fmtNum(rule.threshold, 2)}`;
+}
 
 export function AlertsHistoryView({
+  expertMode,
   currency,
   fxEurRon,
   liveEvents,
@@ -36,13 +66,11 @@ export function AlertsHistoryView({
   const [rules, setRules] = useState<AlertRule[]>([]);
   const [events, setEvents] = useState<AlertEvent[]>(liveEvents);
 
-  // Form state
   const [name, setName] = useState('');
-  const [metric, setMetric] = useState<AlertRule['metric']>('pzu_ron_mwh');
-  const [operator, setOperator] = useState<AlertRule['operator']>('lt');
-  const [threshold, setThreshold] = useState('700');
-  const [channel, setChannel] = useState<AlertRule['channel']>('telegram');
-  const [target, setTarget] = useState('@canal_energie_ro');
+  const [direction, setDirection] = useState<'lt' | 'gt'>('lt');
+  const [thresholdKwh, setThresholdKwh] = useState('0.80');
+  const [channel, setChannel] = useState<AlertRule['channel']>('in_app');
+  const [target, setTarget] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const chartRef = useRef<HTMLDivElement | null>(null);
@@ -70,63 +98,58 @@ export function AlertsHistoryView({
     if (!chartRef.current) return;
     if (!instanceRef.current) instanceRef.current = echarts.init(chartRef.current);
     const chart = instanceRef.current;
+    if (history.length === 0) return;
 
-    if (history.length === 0) {
-      chart.clear();
-      return;
-    }
-
-    const unit = currency === 'EUR' ? 'EUR/MWh' : 'lei/MWh';
-    const dates = history.map((d) => fmtShortDateRo(d.delivery_date));
-    const conv = (v: number) => Number(convertCurrency(v, currency, fxEurRon).toFixed(2));
+    const unit = expertMode ? (currency === 'EUR' ? 'EUR/MWh' : 'lei/MWh') : 'lei/kWh';
+    const conv = (ronMwh: number) =>
+      expertMode
+        ? Number(convertCurrency(ronMwh, currency, fxEurRon).toFixed(2))
+        : Number((ronMwh / 1000).toFixed(2));
 
     chart.setOption(
       {
         animationDuration: 280,
-        grid: { top: 52, right: 24, bottom: 32, left: 64 },
-        tooltip: {
-          trigger: 'axis',
-          backgroundColor: '#FFFFFF',
-          borderColor: '#B9C6D6',
-          borderWidth: 1,
-          textStyle: { color: '#0F1D2E', fontSize: 12 },
-        },
-        legend: { top: 0, left: 0, textStyle: { color: '#4A5D73', fontSize: 12 } },
+        grid: { top: 52, right: 24, bottom: 32, left: 60 },
+        tooltip: { trigger: 'axis', backgroundColor: '#FFFFFF', borderColor: '#B8C5D6', borderWidth: 1, textStyle: { color: '#102033', fontSize: 13 } },
+        legend: { top: 0, left: 0, textStyle: { color: '#44576D', fontSize: 13 } },
         xAxis: {
           type: 'category',
-          data: dates,
-          axisLine: { lineStyle: { color: '#D8E0EA' } },
-          axisLabel: { color: '#4A5D73', fontFamily: 'IBM Plex Mono', fontSize: 11 },
+          data: history.map((d) => fmtShortDateRo(d.delivery_date)),
+          axisLine: { lineStyle: { color: '#DCE4EE' } },
+          axisLabel: { color: '#44576D', fontSize: 12 },
         },
         yAxis: {
           type: 'value',
           name: unit,
           nameGap: 14,
-          nameTextStyle: { color: '#6C7E93', fontSize: 11 },
-          splitLine: { lineStyle: { color: '#EDF2F7' } },
-          axisLabel: { color: '#4A5D73', fontFamily: 'IBM Plex Mono', fontSize: 11 },
+          nameTextStyle: { color: '#66798F', fontSize: 12 },
+          splitLine: { lineStyle: { color: '#EEF2F7' } },
+          axisLabel: { color: '#44576D', fontSize: 12 },
         },
         series: [
           {
-            name: 'ROPEX Peak (vârf)',
+            name: expertMode ? 'ROPEX Peak (vârf)' : 'Ore de vârf (scump)',
             type: 'line',
+            smooth: 0.2,
             data: history.map((d) => conv(d.peak_ron_mwh)),
-            lineStyle: { color: '#C81E1E', width: 2 },
-            itemStyle: { color: '#C81E1E' },
+            lineStyle: { color: '#DC2626', width: 2.2 },
+            itemStyle: { color: '#DC2626' },
           },
           {
-            name: 'ROPEX Base (medie zi)',
+            name: expertMode ? 'ROPEX Base (medie zi)' : 'Media zilei',
             type: 'line',
+            smooth: 0.2,
             data: history.map((d) => conv(d.base_ron_mwh)),
-            lineStyle: { color: '#155EEF', width: 2.5 },
-            itemStyle: { color: '#155EEF' },
+            lineStyle: { color: '#1459E6', width: 3 },
+            itemStyle: { color: '#1459E6' },
           },
           {
-            name: 'ROPEX Off-Peak (gol)',
+            name: expertMode ? 'ROPEX Off-Peak (gol)' : 'Ore ieftine (noapte)',
             type: 'line',
+            smooth: 0.2,
             data: history.map((d) => conv(d.off_peak_ron_mwh)),
-            lineStyle: { color: '#157A4B', width: 2, type: 'dashed' },
-            itemStyle: { color: '#157A4B' },
+            lineStyle: { color: '#127A48', width: 2.2, type: 'dashed' },
+            itemStyle: { color: '#127A48' },
           },
         ],
       },
@@ -136,7 +159,7 @@ export function AlertsHistoryView({
     const onResize = () => chart.resize();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [history, currency, fxEurRon]);
+  }, [history, expertMode, currency, fxEurRon]);
 
   useEffect(() => {
     return () => {
@@ -145,21 +168,32 @@ export function AlertsHistoryView({
     };
   }, []);
 
-  const handleCreateRule = async (e: React.FormEvent) => {
+  const addPreset = async (payload: (typeof SIMPLE_PRESETS)[number]['payload']) => {
+    await fetch('/api/alerts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    await loadAlerts();
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !threshold) return;
+    const kwhVal = Number(thresholdKwh.replace(',', '.'));
+    if (!Number.isFinite(kwhVal) || kwhVal <= 0) return;
     setSubmitting(true);
     try {
+      const label = name.trim() || `Curent ${direction === 'lt' ? 'sub' : 'peste'} ${fmtNum(kwhVal, 2)} lei/kWh`;
       await fetch('/api/alerts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: name.trim(),
-          metric,
-          operator,
-          threshold: Number(threshold),
+          name: label,
+          metric: 'pzu_ron_mwh',
+          operator: direction,
+          threshold: Math.round(kwhVal * 1000),
           channel,
-          target: target.trim(),
+          target: target.trim() || 'Pe acest site',
         }),
       });
       setName('');
@@ -189,79 +223,78 @@ export function AlertsHistoryView({
   };
 
   return (
-    <div className="space-y-5">
-      {/* 7-Day OPCOM Historical Chart */}
-      <section className="bg-surface border border-border rounded">
-        <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[15px] font-semibold text-ink">
-              Evoluție zilnică OPCOM PZU — ultimele {history.length || 7} zile
-            </h2>
-            <p className="text-xs text-ink-muted mt-0.5">
-              Indici oficiali ROPEX_DAM (Base, Peak și Off-Peak) arhivați automat din CSV-urile zilnice OPCOM
-            </p>
-          </div>
-          <span className="font-mono text-xs text-ink-subtle">
-            {currency === 'EUR' ? 'EUR/MWh' : 'lei/MWh'}
-          </span>
+    <div className="space-y-6">
+      {/* 1-Click Friendly Presets */}
+      <section className="bg-surface border border-border rounded-2xl p-6 space-y-4 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+        <div>
+          <h1 className="text-2xl font-bold text-ink">Alerte automate de preț</h1>
+          <p className="text-[15px] text-ink-muted mt-1">
+            Nu trebuie să verifici zilnic site-ul — apasă pe o variantă de mai jos și te anunțăm noi automat.
+          </p>
         </div>
-        <div className="p-4">
-          <div ref={chartRef} className="w-full h-[290px]" />
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {SIMPLE_PRESETS.map((p) => (
+            <button
+              key={p.title}
+              type="button"
+              onClick={() => addPreset(p.payload)}
+              className="p-4 rounded-xl bg-canvas border border-border hover:border-primary hover:bg-primary-soft/40 text-left transition-colors cursor-pointer flex flex-col justify-between gap-2"
+            >
+              <div>
+                <div className="font-bold text-[15px] text-ink">{p.title}</div>
+                <p className="text-xs text-ink-muted mt-1 leading-relaxed">{p.desc}</p>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-primary">
+                <Plus className="w-3.5 h-3.5" /> Adaugă această alertă
+              </span>
+            </button>
+          ))}
         </div>
       </section>
 
-      {/* Alert Rules & Triggered Events */}
+      {/* Active Rules + Triggered Log */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 7 cols: Rules + Add form */}
         <div className="lg:col-span-7 space-y-5">
-          <div className="bg-surface border border-border rounded overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-border">
-              <h3 className="text-[15px] font-semibold text-ink">Reguli de alertă active</h3>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Evaluate automat la fiecare ciclu de colectare OPCOM PZU și Transelectrica SEN
-              </p>
+          <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+            <div className="px-5 py-4 border-b border-border">
+              <h2 className="text-base font-bold text-ink">Alertele tale active ({rules.length})</h2>
             </div>
-
-            <div className="divide-y divide-border text-xs">
+            <div className="divide-y divide-border">
               {rules.map((rule) => (
-                <div key={rule.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                <div key={rule.id} className="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-semibold text-ink flex items-center gap-2">
-                      <span
-                        className={`w-2 h-2 rounded-full ${rule.enabled ? 'bg-positive' : 'bg-border-strong'}`}
-                      />
-                      <span className="truncate">{rule.name}</span>
+                    <div className="font-bold text-[15px] text-ink flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${rule.enabled ? 'bg-positive' : 'bg-border-strong'}`} />
+                      <span className="truncate">{getRuleTitle(rule, expertMode)}</span>
                     </div>
-                    <div className="text-ink-muted mt-1 font-mono text-[11px]">
-                      {METRIC_LABELS[rule.metric]} {OP_LABELS[rule.operator]} {fmtNum(rule.threshold, 2)} · canal:{' '}
-                      <span className="text-ink">{rule.channel}</span> ({rule.target || 'local'})
+                    <div className="text-sm text-ink-muted mt-0.5 pl-4">
+                      {describeRulePlain(rule, expertMode)}
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => testRule(rule.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-border bg-canvas text-ink hover:bg-surface-subtle cursor-pointer"
-                      title="Simulează trimiterea notificării prin SSE"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-canvas text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
                     >
-                      <Send className="w-3 h-3" />
+                      <Send className="w-3.5 h-3.5 text-primary" />
                       Testează
                     </button>
                     <button
                       type="button"
                       onClick={() => toggleRule(rule)}
-                      className="px-2.5 py-1 rounded-[2px] border border-border bg-canvas text-ink-muted hover:text-ink cursor-pointer"
+                      className="px-3 py-2 rounded-xl border border-border bg-canvas text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer"
                     >
-                      {rule.enabled ? 'Oprește' : 'Activează'}
+                      {rule.enabled ? 'Pauză' : 'Pornește'}
                     </button>
                     <button
                       type="button"
                       onClick={() => deleteRule(rule.id)}
-                      className="p-1.5 rounded-[2px] border border-border text-ink-muted hover:text-negative cursor-pointer"
-                      aria-label="Șterge regula"
+                      className="p-2 rounded-xl border border-border text-ink-muted hover:text-negative cursor-pointer"
+                      aria-label="Șterge alerta"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -269,121 +302,98 @@ export function AlertsHistoryView({
             </div>
           </div>
 
-          {/* Add rule form */}
-          <form onSubmit={handleCreateRule} className="bg-surface border border-border rounded p-5 space-y-3.5">
-            <h3 className="text-sm font-semibold text-ink">Adaugă regulă nouă</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {/* Simple Custom Alert Form */}
+          <form onSubmit={handleCreate} className="bg-surface border border-border rounded-2xl p-5 space-y-4 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+            <h3 className="text-base font-bold text-ink">Creează alerta ta</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
               <div className="sm:col-span-2">
-                <label className="block text-ink-muted mb-1">Denumire alertă</label>
+                <label className="block text-ink-muted font-medium mb-1">Numele alertei (opțional)</label>
                 <input
                   type="text"
-                  required
-                  placeholder="ex: Încărcare EV când PZU scade sub 500 lei/MWh"
+                  placeholder="ex: Anunță-mă să pornesc mașina de spălat"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 bg-canvas border border-border rounded-[2px] text-ink"
+                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl text-ink"
                 />
               </div>
               <div>
-                <label className="block text-ink-muted mb-1">Metrică monitorizată</label>
+                <label className="block text-ink-muted font-medium mb-1">Când prețul curentului</label>
                 <select
-                  value={metric}
-                  onChange={(e) => setMetric(e.target.value as AlertRule['metric'])}
-                  className="w-full px-3 py-2 bg-canvas border border-border rounded-[2px] text-ink"
+                  value={direction}
+                  onChange={(e) => setDirection(e.target.value as 'lt' | 'gt')}
+                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl text-ink"
                 >
-                  {Object.entries(METRIC_LABELS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
+                  <option value="lt">scade sub</option>
+                  <option value="gt">trece peste</option>
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-ink-muted mb-1">Condiție</label>
-                  <select
-                    value={operator}
-                    onChange={(e) => setOperator(e.target.value as AlertRule['operator'])}
-                    className="w-full px-2.5 py-2 bg-canvas border border-border rounded-[2px] text-ink"
-                  >
-                    {Object.entries(OP_LABELS).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-ink-muted mb-1">Prag</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={threshold}
-                    onChange={(e) => setThreshold(e.target.value)}
-                    className="w-full px-2.5 py-2 bg-canvas border border-border rounded-[2px] font-mono text-ink"
-                  />
-                </div>
+              <div>
+                <label className="block text-ink-muted font-medium mb-1">Valoare (lei / kWh)</label>
+                <input
+                  type="number"
+                  step="0.05"
+                  min="0.10"
+                  required
+                  value={thresholdKwh}
+                  onChange={(e) => setThresholdKwh(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl font-bold tabular-nums text-ink"
+                />
               </div>
               <div>
-                <label className="block text-ink-muted mb-1">Canal notificare</label>
+                <label className="block text-ink-muted font-medium mb-1">Unde să primești mesajul</label>
                 <select
                   value={channel}
                   onChange={(e) => setChannel(e.target.value as AlertRule['channel'])}
-                  className="w-full px-3 py-2 bg-canvas border border-border rounded-[2px] text-ink"
+                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl text-ink"
                 >
-                  <option value="in_app">In-app (SSE live)</option>
-                  <option value="telegram">Telegram Bot</option>
-                  <option value="email">Email (SMTP)</option>
+                  <option value="in_app">Direct aici pe site</option>
+                  <option value="email">Pe Email</option>
+                  <option value="telegram">Pe Telegram</option>
                 </select>
               </div>
               <div>
-                <label className="block text-ink-muted mb-1">Destinatar</label>
+                <label className="block text-ink-muted font-medium mb-1">Adresă email sau cont (opțional)</label>
                 <input
                   type="text"
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
-                  placeholder="@user sau email@exemplu.ro"
-                  className="w-full px-3 py-2 bg-canvas border border-border rounded-[2px] text-ink"
+                  placeholder="ex: nume@gmail.com"
+                  className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-xl text-ink"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
-              Salvează regula
+              <CheckCircle2 className="w-4 h-4" />
+              Salvează alerta
             </button>
           </form>
         </div>
 
-        {/* Right 5 cols: Triggered alert log */}
-        <div className="lg:col-span-5 bg-surface border border-border rounded overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+        {/* Triggered Alert Log */}
+        <div className="lg:col-span-5 bg-surface border border-border rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bell className="w-4 h-4 text-ink" />
-              <h3 className="text-[15px] font-semibold text-ink">Jurnal declanșări</h3>
+              <Bell className="w-4 h-4 text-primary" />
+              <h2 className="text-base font-bold text-ink">Anunțuri primite</h2>
             </div>
-            <span className="font-mono text-xs text-ink-subtle">{events.length} evenimente</span>
+            <span className="text-xs font-semibold text-ink-muted">{events.length} mesaje</span>
           </div>
-          <div className="divide-y divide-border max-h-[520px] overflow-y-auto text-xs">
+          <div className="divide-y divide-border max-h-[460px] overflow-y-auto text-sm">
             {events.length === 0 ? (
-              <div className="p-5 text-ink-muted">
-                Nicio alertă declanșată încă. Folosește butonul „Testează” sau setează un prag activ.
+              <div className="p-6 text-ink-muted leading-relaxed">
+                Nu ai primit încă niciun anunț. Apasă butonul <strong>„Testează”</strong> pe oricare alertă din stânga
+                ca să vezi cum apare o notificare live.
               </div>
             ) : (
               events.map((ev) => (
                 <div key={ev.id} className="p-4 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-ink">{ev.rule_name}</span>
-                    <span className="px-1.5 py-0.5 rounded-[2px] bg-surface-subtle font-mono text-[10px] text-ink-muted">
-                      {ev.channel}
-                    </span>
-                  </div>
-                  <p className="text-ink-muted leading-relaxed">{ev.message}</p>
-                  <div className="font-mono text-[10px] text-ink-subtle">
+                  <div className="font-bold text-ink">{ev.rule_name}</div>
+                  <p className="text-ink-muted text-xs leading-relaxed">{ev.message}</p>
+                  <div className="text-[11px] text-ink-subtle">
                     {new Date(ev.triggered_at).toLocaleString('ro-RO')}
                   </div>
                 </div>
@@ -391,6 +401,19 @@ export function AlertsHistoryView({
             )}
           </div>
         </div>
+      </section>
+
+      {/* 7-Day Price Trend */}
+      <section className="bg-surface border border-border rounded-2xl p-6 shadow-[0_1px_3px_rgba(16,32,51,0.04)]">
+        <div className="mb-3">
+          <h2 className="text-lg font-bold text-ink">
+            Cum a evoluat prețul curentului în ultimele {history.length || 5} zile
+          </h2>
+          <p className="text-sm text-ink-muted">
+            Vezi dintr-o privire dacă prețul curentului pe bursă a scăzut sau a crescut zilele acestea.
+          </p>
+        </div>
+        <div ref={chartRef} className="w-full h-[270px]" />
       </section>
     </div>
   );
