@@ -13,8 +13,26 @@ public sealed class CollectorSchedulerHostedService(
     DbRepository repo,
     AlertEngineService alertEngine,
     SseBroadcaster sse,
+    IConfiguration config,
     ILogger<CollectorSchedulerHostedService> logger) : BackgroundService
 {
+    // Intervalul colectorului SEN. Implicit 15 minute: fiecare rulare scrie de
+    // mai multe ori în baza de date, iar un interval sub pragul de scale-to-zero
+    // al Neon (5 minute) ține compute-ul treaz non-stop și consumă cota gratuită
+    // de CU-ore. Pentru dezvoltare locală se poate seta
+    // SEN_COLLECT_INTERVAL_SECONDS=20 pentru telemetrie aproape live.
+    private TimeSpan SenInterval
+    {
+        get
+        {
+            var raw = config["SEN_COLLECT_INTERVAL_SECONDS"]
+                      ?? Environment.GetEnvironmentVariable("SEN_COLLECT_INTERVAL_SECONDS");
+            return int.TryParse(raw, out var seconds) && seconds >= 5
+                ? TimeSpan.FromSeconds(seconds)
+                : TimeSpan.FromMinutes(15);
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Așteptăm până PostgreSQL/TimescaleDB este gata și asigurăm schema (compatibil Render/Neon gol)
@@ -43,7 +61,7 @@ public sealed class CollectorSchedulerHostedService(
         await EvaluateLiveAlertsAsync(stoppingToken);
 
         // 2. Bucle paralele de colectare
-        var senLoop = RunPeriodicAsync(TimeSpan.FromSeconds(20), async ct =>
+        var senLoop = RunPeriodicAsync(SenInterval, async ct =>
         {
             var res = await sen.RunAsync(ct);
             if (res.Ok) await EvaluateLiveAlertsAsync(ct);

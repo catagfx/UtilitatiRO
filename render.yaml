@@ -17,3 +17,7 @@ services:
         value: Production
       - key: ENTSOE_API_TOKEN
         sync: false
+      # Interval colector SEN (secunde). 900 = 15 min, ca Neon să poată adormi
+      # între rulări și să nu consume cota gratuită de CU-ore. Implicit în cod: 900.
+      - key: SEN_COLLECT_INTERVAL_SECONDS
+        value: "900"
