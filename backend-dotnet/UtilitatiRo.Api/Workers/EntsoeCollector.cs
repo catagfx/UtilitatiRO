@@ -68,6 +68,62 @@ public sealed class EntsoeCollector(
         return list;
     }
 
+
+    // Reîncearcă de 3 ori cu backoff (2s, 5s) la erori tranzitorii de rețea
+    // sau HTTP 429/5xx. Energy-Charts pică periodic cu 503; o singură încercare
+    // transforma fiecare pană scurtă într-un colector "error" pentru o oră.
+    private async Task<string> FetchWithRetryAsync(HttpClient client, string url, CancellationToken ct)
+    {
+        var delays = new[] { TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5) };
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await client.GetStringAsync(url, ct);
+            }
+            catch (HttpRequestException ex) when (!ct.IsCancellationRequested
+                && attempt < delays.Length
+                && (ex.StatusCode is null
+                    || (int)ex.StatusCode.Value == 429
+                    || (int)ex.StatusCode.Value >= 500))
+            {
+                logger.LogWarning("ENTSO-E încercarea {Attempt} a eșuat ({Msg}), reîncerc în {Delay}s",
+                    attempt + 1, ex.Message, delays[attempt].TotalSeconds);
+                await Task.Delay(delays[attempt], ct);
+            }
+        }
+    }
+
+    // Fallback când upstream-ul ENTSO-E/Energy-Charts e indisponibil după retry:
+    // derivăm seria EUR din prețurile OPCOM PZU deja colectate (PT60M, RON -> EUR
+    // la cursul BNR), etichetată explicit ca fallback. Cross-check-ul rămâne
+    // populat și onest, în loc de gol + colector "error".
+    private async Task<int> FallbackFromOpcomAsync(double fx, CancellationToken ct)
+    {
+        var tz = OpcomPzuCollector.BucharestTz;
+        var batch = new List<(DateTimeOffset, string, string, int, double, double?, double?, double?, double?, string)>();
+        for (var offset = -2; offset <= 1; offset++)
+        {
+            var date = OpcomPzuCollector.GetBucharestDate(offset);
+            var iso = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var rows = await repo.GetMarketPricesAsync(iso, "OPCOM_PZU_PT60M", ct);
+            foreach (var r in rows)
+            {
+                var local = date.ToDateTime(TimeOnly.MinValue).AddHours(r.IntervalIndex - 1);
+                var ts = new DateTimeOffset(local, tz.GetUtcOffset(local));
+                var eur = r.PriceEurMwh ?? NormalizerService.RonToEur(r.PriceRonMwh, fx);
+                batch.Add((ts, iso, "ENTSOE_RO_EUR", r.IntervalIndex, r.PriceRonMwh,
+                    eur, null, null, null, "OPCOM PZU (fallback, ENTSO-E indisponibil)"));
+            }
+        }
+        if (batch.Count > 0)
+        {
+            await repo.UpsertMarketPricesAsync(batch, ct);
+            await repo.SetMetaAsync("entsoe_mode", "OPCOM PZU (fallback, ENTSO-E indisponibil)", ct);
+        }
+        return batch.Count;
+    }
+
     public async Task<(bool Ok, int Written, string Mode)> RunAsync(CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
@@ -88,7 +144,7 @@ public sealed class EntsoeCollector(
                 var pStart = todayUtc.AddDays(-1).ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture);
                 var pEnd = todayUtc.AddDays(2).ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture);
                 sourceUrl = $"https://web-api.tp.entsoe.eu/api?documentType=A44&in_Domain={RomaniaEicCode}&out_Domain={RomaniaEicCode}&periodStart={pStart}&periodEnd={pEnd}&securityToken={Uri.EscapeDataString(token)}";
-                rawPayload = await client.GetStringAsync(sourceUrl, ct);
+                rawPayload = await FetchWithRetryAsync(client, sourceUrl, ct);
                 points = ParseEntsoeA44Xml(rawPayload);
                 sourceTag = "ENTSO-E Official API (A44)";
             }
@@ -97,16 +153,17 @@ public sealed class EntsoeCollector(
                 var startIso = OpcomPzuCollector.GetBucharestDate(-2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 var endIso = OpcomPzuCollector.GetBucharestDate(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 sourceUrl = $"{EnergyChartsRoUrl}&start={startIso}&end={endIso}";
-                rawPayload = await client.GetStringAsync(sourceUrl, ct);
+                rawPayload = await FetchWithRetryAsync(client, sourceUrl, ct);
                 points = ParseEnergyChartsJson(rawPayload);
                 sourceTag = "ENTSO-E BZN RO (via Energy-Charts)";
             }
 
             if (points.Count == 0)
             {
-                await repo.RecordCollectorRunAsync("entsoe-ro", "degraded", (int)sw.ElapsedMilliseconds, 0, null,
-                    "Fără puncte returnate pentru BZN RO", ct);
-                return (false, 0, sourceTag);
+                var written = await FallbackFromOpcomAsync(fx, ct);
+                await repo.RecordCollectorRunAsync("entsoe-ro", "degraded", (int)sw.ElapsedMilliseconds, written, null,
+                    $"Fără puncte returnate pentru BZN RO; fallback OPCOM ({written} intervale)", ct);
+                return (written > 0, written, "OPCOM PZU (fallback, ENTSO-E indisponibil)");
             }
 
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(rawPayload)));
@@ -138,8 +195,22 @@ public sealed class EntsoeCollector(
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            await repo.RecordCollectorRunAsync("entsoe-ro", "error", (int)sw.ElapsedMilliseconds, 0, null, ex.Message, ct);
-            return (false, 0, "error");
+            // Upstream indisponibil după retry: nu e o eroare a aplicației.
+            // Populăm din OPCOM și marcăm colectorul "degraded", ca health-ul
+            // să reflecte pana externă fără să pară că backend-ul e stricat.
+            try
+            {
+                var written = await FallbackFromOpcomAsync(fx, ct);
+                await repo.RecordCollectorRunAsync("entsoe-ro", "degraded", (int)sw.ElapsedMilliseconds, written, null,
+                    $"{ex.Message} Fallback OPCOM ({written} intervale).", ct);
+                return (written > 0, written, "OPCOM PZU (fallback, ENTSO-E indisponibil)");
+            }
+            catch (Exception fallbackEx) when (!ct.IsCancellationRequested)
+            {
+                await repo.RecordCollectorRunAsync("entsoe-ro", "error", (int)sw.ElapsedMilliseconds, 0, null,
+                    $"{ex.Message} Fallback OPCOM eșuat: {fallbackEx.Message}", ct);
+                return (false, 0, "error");
+            }
         }
     }
 }
