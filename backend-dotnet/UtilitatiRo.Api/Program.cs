@@ -77,9 +77,11 @@ app.MapMethods("/health", ["GET", "HEAD"], async (HttpContext httpCtx, DbReposit
         var fxDate = await repo.GetMetaAsync("fx_eur_ron_date", ct);
         var entsoeMode = await repo.GetMetaAsync("entsoe_mode", ct);
 
-        var status = collectors.Any(c => c.Status == "error") ? "degraded"
-                   : collectors.Any(c => c.Status == "degraded") ? "degraded"
-                   : "ok";
+        // "degraded" la nivel de colector înseamnă de obicei pană externă cu
+        // fallback activ (ex. ENTSO-E), nu backend stricat: health-ul general
+        // rămâne "ok" cât timp niciun colector nu e în "error". Detaliul pe
+        // colector rămâne vizibil în lista de mai jos.
+        var status = collectors.Any(c => c.Status == "error") ? "degraded" : "ok";
 
         return Results.Ok(new
         {
