@@ -73,35 +73,63 @@ public sealed class TranselectricaCollector(
             crossBorder, nowIso);
     }
 
+
+    // Transelectrica răspunde uneori în >14s (pe 1 ianuarie 2027 nu răspundea
+    // nici în 60s). Client dedicat cu timeout 45s (vezi Program.cs) + retry de
+    // 3 ori cu backoff la erori tranzitorii, ca la colectorul ENTSO-E.
+    private async Task<string> FetchWithRetryAsync(HttpClient client, CancellationToken ct)
+    {
+        var delays = new[] { TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5) };
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var resp = await client.GetAsync(SenFilterUrl, ct);
+                resp.EnsureSuccessStatusCode();
+                return await resp.Content.ReadAsStringAsync(ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested
+                && attempt < delays.Length
+                && (ex is TaskCanceledException
+                    || (ex is HttpRequestException httpEx
+                        && (httpEx.StatusCode is null
+                            || (int)httpEx.StatusCode.Value == 429
+                            || (int)httpEx.StatusCode.Value >= 500))))
+            {
+                logger.LogWarning("SEN încercarea {Attempt} a eșuat ({Msg}), reîncerc în {Delay}s",
+                    attempt + 1, ex.Message, delays[attempt].TotalSeconds);
+                await Task.Delay(delays[attempt], ct);
+            }
+        }
+    }
+
     public async Task<(bool Ok, SenTelemetryRow? Data)> RunAsync(CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
         try
         {
-            var client = httpFactory.CreateClient("public");
-            using var resp = await client.GetAsync(SenFilterUrl, ct);
-            resp.EnsureSuccessStatusCode();
-            var raw = await resp.Content.ReadAsStringAsync(ct);
+            var client = httpFactory.CreateClient("sen");
+            var raw = await FetchWithRetryAsync(client, ct);
 
             var parsed = ParsePayload(raw);
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
 
-            await repo.SaveRawSnapshotAsync("transelectrica-sen", SenFilterUrl, hash, (int)resp.StatusCode, raw, ct);
+            await repo.SaveRawSnapshotAsync("transelectrica-sen", SenFilterUrl, hash, 200, raw, ct);
             await repo.InsertSenTelemetryAsync(parsed, ct);
 
             await repo.RecordCollectorRunAsync("transelectrica-sen", "ok", (int)sw.ElapsedMilliseconds, 1, hash, null, ct);
 
             var payload = await repo.GetSenPayloadAsync(ct);
             var dto = new { latest = payload.Latest, history = payload.History };
-            await cache.SetAsync("sen:latest", dto, TimeSpan.FromSeconds(25));
+            await cache.SetAsync("sen:latest", dto, TimeSpan.FromMinutes(16));
             sse.Broadcast("sen_update", dto);
 
             return (true, parsed);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Eroare Transelectrica SEN");
-            await repo.RecordCollectorRunAsync("transelectrica-sen", "error", (int)sw.ElapsedMilliseconds, 0, null, ex.Message, ct);
+            logger.LogWarning(ex, "Transelectrica SEN indisponibil după retry");
+            await repo.RecordCollectorRunAsync("transelectrica-sen", "degraded", (int)sw.ElapsedMilliseconds, 0, null, ex.Message, ct);
             return (false, null);
         }
     }

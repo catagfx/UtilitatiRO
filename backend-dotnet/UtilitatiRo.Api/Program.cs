@@ -40,6 +40,14 @@ builder.Services.AddHttpClient("public", c =>
     c.Timeout = TimeSpan.FromSeconds(14);
 });
 
+// Client dedicat Transelectrica: upstream lent, timeout generos ca retry-ul
+// din TranselectricaCollector să aibă o șansă reală.
+builder.Services.AddHttpClient("sen", c =>
+{
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("UtilitatiRO-Observatory/1.0 (+public-data; robots-compliant)");
+    c.Timeout = TimeSpan.FromSeconds(45);
+});
+
 builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
