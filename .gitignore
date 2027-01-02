@@ -16,3 +16,8 @@ frontend/android/build/
 frontend/android/app/build/
 frontend/android/capacitor-cordova-android-plugins/build/
 frontend/android/local.properties
+frontend/ios/App/DerivedData/
+frontend/ios/DerivedData/
+ios-builds/
+*.ipa
+*.xcarchive/

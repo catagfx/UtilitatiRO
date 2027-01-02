@@ -6,11 +6,18 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "tsc -b && vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 4173"
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "cap:sync": "cap sync",
+    "android:sync": "npm run build && cap sync android",
+    "ios:add": "cap add ios",
+    "ios:sync": "npm run build && cap sync ios",
+    "ios:assets": "python3 scripts/generate-ios-assets.py",
+    "ios:open": "cap open ios"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "clsx": "^2.1.1",
     "echarts": "^5.6.0",
     "lucide-react": "^0.475.0",
